@@ -829,6 +829,33 @@
           </div>
         </div>
 
+        <div class="card" id="gkdBridgeCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">GKD 直连抓取</h2>
+              <div class="card-sub">从 GKD「设置 → 高级设置 → 外部调用」复制 Token 或整条命令。点击后会先最小化本应用，倒计时结束自动调用 GKD 抓取当前屏幕并导入。</div>
+            </div>
+          </div>
+          <input class="input" id="inpGkdToken" type="text" placeholder="粘贴 Token 或完整 am 命令（含 --es token …）" autocomplete="off" spellcheck="false">
+          <div class="btn-row" style="margin-top:10px;grid-template-columns:auto 1fr;">
+            <select class="select" id="selGkdDelay" style="width:auto;">
+              <option value="1">延迟 1 秒</option>
+              <option value="2" selected>延迟 2 秒</option>
+              <option value="3">延迟 3 秒</option>
+              <option value="5">延迟 5 秒</option>
+            </select>
+            <button class="btn primary" id="btnGkdCapture" type="button">切到目标界面并抓取</button>
+          </div>
+          <div class="btn-row" style="margin-top:8px;grid-template-columns:1fr 1fr;">
+            <button class="btn sm" id="btnGkdOpenBridge" type="button">打开 GKD</button>
+            <button class="btn sm" id="btnGkdCopyCmd" type="button">复制抓取命令</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;color:var(--text-2);">
+            <input type="checkbox" id="chkGkdAutoHttp" checked> 自动开启 GKD HTTP 服务（用于取回快照，可在 GKD 通知栏关闭）
+          </label>
+          <div class="card-sub" id="gkdBridgeStatus" style="margin-top:8px;">就绪：需 GKD 已开启无障碍；首次使用需授予「显示在其他应用上层」权限。</div>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <div>
@@ -1268,6 +1295,13 @@
         inputZip: $('inputZip'),
         inputImage: $('inputImage'),
         inputJson: $('inputJson'),
+        inpGkdToken: $('inpGkdToken'),
+        selGkdDelay: $('selGkdDelay'),
+        btnGkdCapture: $('btnGkdCapture'),
+        btnGkdOpenBridge: $('btnGkdOpenBridge'),
+        btnGkdCopyCmd: $('btnGkdCopyCmd'),
+        chkGkdAutoHttp: $('chkGkdAutoHttp'),
+        gkdBridgeStatus: $('gkdBridgeStatus'),
         toast: $('toast'),
         themeIcon: $('themeIcon'),
       };
@@ -1547,7 +1581,7 @@
         }
         return {
           appId: raw.appId || raw.packageName || 'com.example.app',
-          appName: raw.appName || raw.app_name || '目标应用',
+          appName: raw.appName || raw.app_name || (raw.appInfo && raw.appInfo.name) || '目标应用',
           activityId: raw.activityId || raw.activity || '',
           width: Number(raw.screenWidth) || fallbackW,
           height: Number(raw.screenHeight) || fallbackH,
@@ -2227,6 +2261,90 @@
         }
       };
 
+      // =========================================================
+      // GKD 直连抓取：外部调用 ExposeService + HTTP 取回快照
+      // =========================================================
+      function setGkdStatus(msg, type = 'info') {
+        if (!el.gkdBridgeStatus) return;
+        el.gkdBridgeStatus.textContent = msg;
+        el.gkdBridgeStatus.style.color = type === 'err' ? 'var(--err)' : type === 'ok' ? 'var(--ok)' : '';
+      }
+
+      function setGkdCaptureBusy(busy) {
+        if (!el.btnGkdCapture) return;
+        el.btnGkdCapture.disabled = Boolean(busy);
+        el.btnGkdCapture.textContent = busy ? '抓取中…' : '切到目标界面并抓取';
+      }
+
+      function extractTokenFromInput(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        let m = s.match(/--es\s+token\s+([^\s"'&]+)/);
+        if (m) return m[1];
+        m = s.match(/(?:^|\s)token\s*[=:]?\s*([A-Za-z0-9_-]+)/);
+        if (m) return m[1];
+        if (/^[A-Za-z0-9_-]+$/.test(s)) return s;
+        const parts = s.split(/\s+/);
+        return parts[parts.length - 1].replace(/["']/g, '');
+      }
+
+      window.onGkdCaptureStatus = function (msg, type) {
+        setGkdStatus(msg, type);
+        if (type === 'err' || type === 'ok') setGkdCaptureBusy(false);
+      };
+
+      window.onGkdCapturedSnapshot = async function (jsonText, screenshotB64) {
+        try {
+          setGkdStatus('正在解析 GKD 快照…', 'info');
+          const rawJson = JSON.parse(jsonText);
+          const bytes = new Uint8Array(base64ToArrayBuffer(screenshotB64));
+          const img = await loadImageFromBlob(new Blob([bytes], { type: 'image/png' }));
+          saveAndOpenSnapshot(rawJson, img);
+          const name = (rawJson.appInfo && rawJson.appInfo.name) || rawJson.appName || rawJson.appId || '快照';
+          const count = Array.isArray(rawJson.nodes) ? rawJson.nodes.length : 0;
+          setGkdStatus(`已从 GKD 抓取并导入：${name}（${count} 个节点）`, 'ok');
+          showToast(`已抓取 ${name} 快照并导入`, 'ok');
+        } catch (err) {
+          setGkdStatus('解析 GKD 快照失败：' + (err && err.message ? err.message : err), 'err');
+        } finally {
+          setGkdCaptureBusy(false);
+        }
+      };
+
+      function triggerGkdCapture() {
+        if (!hasAndroidBridge() || typeof window.AndroidBridge.captureFromGkd !== 'function') {
+          showToast('GKD 直连抓取仅在 APK 内可用', 'err');
+          return;
+        }
+        const raw = (el.inpGkdToken.value || '').trim();
+        const token = extractTokenFromInput(raw);
+        if (!token) {
+          showToast('请先粘贴 GKD 外部调用 Token 或命令', 'err');
+          return;
+        }
+        storageSet('gkd_external_token_input', raw);
+        storageSet('gkd_capture_opts', {
+          delay: parseInt(el.selGkdDelay.value, 10) || 2,
+          autoHttp: Boolean(el.chkGkdAutoHttp.checked),
+        });
+        setGkdCaptureBusy(true);
+        setGkdStatus('准备调用 GKD：即将最小化并切换到目标界面…', 'info');
+        try {
+          window.AndroidBridge.captureFromGkd(raw, '8888', parseInt(el.selGkdDelay.value, 10) || 2, Boolean(el.chkGkdAutoHttp.checked));
+        } catch (e) {
+          setGkdCaptureBusy(false);
+          setGkdStatus('调用失败：' + (e && e.message ? e.message : e), 'err');
+        }
+      }
+
+      function openGkdFromBridge() {
+        if (hasAndroidBridge() && typeof window.AndroidBridge.openGkdApp === 'function') {
+          if (!window.AndroidBridge.openGkdApp()) showToast('未检测到已安装的 GKD 应用', 'err');
+        } else {
+          showToast('请在 Android APK 内使用直接唤起 GKD', 'err');
+        }
+      }
+
       function syncServerPayloadIfRunning() {
         if (state.serverRunning && hasAndroidBridge() && typeof window.AndroidBridge.updateSubscriptionPayload === 'function') {
           try { window.AndroidBridge.updateSubscriptionPayload(buildExportJson5('full')); } catch (_) {}
@@ -2615,6 +2733,15 @@
         }
       });
 
+      // GKD 直连抓取
+      el.btnGkdCapture.addEventListener('click', triggerGkdCapture);
+      el.btnGkdOpenBridge.addEventListener('click', openGkdFromBridge);
+      el.btnGkdCopyCmd.addEventListener('click', () => {
+        const token = extractTokenFromInput(el.inpGkdToken.value);
+        if (!token) { showToast('请先填写 Token 或粘贴 GKD 里的命令', 'err'); return; }
+        copyText('am start-foreground-service -n li.songe.gkd/li.gkd.app.service.ExposeService --es method capture-snapshot --es token ' + token, '已复制抓取命令');
+      });
+
       let resizeTimer = null;
       window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderCanvas(), 80); });
 
@@ -2633,6 +2760,13 @@
       if (savedSub && typeof savedSub === 'object') state.subMeta = Object.assign(state.subMeta, savedSub);
       const savedSnaps = storageGet(STORAGE_KEY_SNAPS, null);
       if (Array.isArray(savedSnaps)) state.snapshots = savedSnaps;
+      const savedGkdInput = storageGet('gkd_external_token_input', '');
+      if (savedGkdInput) el.inpGkdToken.value = savedGkdInput;
+      const savedGkdOpts = storageGet('gkd_capture_opts', null);
+      if (savedGkdOpts && typeof savedGkdOpts === 'object') {
+        if (savedGkdOpts.delay) el.selGkdDelay.value = String(savedGkdOpts.delay);
+        if (typeof savedGkdOpts.autoHttp === 'boolean') el.chkGkdAutoHttp.checked = savedGkdOpts.autoHttp;
+      }
 
       renderCounts();
       renderSnapshotsView();

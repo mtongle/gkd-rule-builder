@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -23,6 +25,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -31,7 +34,13 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 1001;
@@ -42,6 +51,13 @@ public class MainActivity extends Activity {
     private String pendingSharedBase64 = null;
     private String pendingSharedName = null;
     private final LocalSubServer localSubServer = new LocalSubServer();
+
+    // GKD 外部调用（ExposeService / HTTP 服务）相关常量
+    private static final String GKD_PKG = "li.songe.gkd";
+    private static final String GKD_DEBUG_PKG = "li.songe.gkd.debug";
+    private static final String GKD_EXPOSE_SERVICE = "li.gkd.app.service.ExposeService";
+    private static final String GKD_HTTP_SERVICE = "li.gkd.app.service.DebugService";
+    private static final int GKD_DEFAULT_HTTP_PORT = 8888;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -194,6 +210,227 @@ public class MainActivity extends Activity {
         return "snapshot.zip";
     }
 
+    // =========================================================
+    // GKD 外部调用：触发抓取快照（ExposeService）并通过 HTTP 取回
+    // =========================================================
+    private void postGkdStatus(String msg, String type) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "window.onGkdCaptureStatus && window.onGkdCaptureStatus("
+                    + JSONObject.quote(msg) + "," + JSONObject.quote(type) + ");";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private static String extractGkdToken(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        if (s.isEmpty()) return "";
+        Matcher m = Pattern.compile("--es\\s+token\\s+([^\\s\"'&]+)").matcher(s);
+        if (m.find()) return m.group(1).trim();
+        m = Pattern.compile("(?:^|\\s)token\\s*[=:]?\\s*([A-Za-z0-9_-]+)").matcher(s);
+        if (m.find()) return m.group(1).trim();
+        if (s.matches("[A-Za-z0-9_-]+")) return s;
+        String[] parts = s.split("\\s+");
+        return parts[parts.length - 1].replace("\"", "").replace("'", "").trim();
+    }
+
+    private static int parseGkdPort(String portStr) {
+        try {
+            int p = Integer.parseInt(portStr == null ? "" : portStr.trim());
+            if (p > 0 && p < 65536) return p;
+        } catch (Exception ignored) {
+        }
+        return GKD_DEFAULT_HTTP_PORT;
+    }
+
+    private String findGkdPackage() {
+        for (String pkg : new String[]{GKD_PKG, GKD_DEBUG_PKG}) {
+            try {
+                getPackageManager().getPackageInfo(pkg, 0);
+                return pkg;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private byte[] gkdHttp(int port, String path, String body, int[] codeOut) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("http://127.0.0.1:" + port + path);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(1200);
+            conn.setReadTimeout(20000);
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            byte[] payload = body.getBytes(StandardCharsets.UTF_8);
+            conn.setFixedLengthStreamingMode(payload.length);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(payload);
+            }
+            int code = conn.getResponseCode();
+            if (codeOut != null) codeOut[0] = code;
+            InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            if (in == null) return null;
+            try (InputStream is = in; ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                return bos.toByteArray();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private List<Long> gkdSnapshotIds(int port) {
+        int[] code = {-1};
+        byte[] body = gkdHttp(port, "/api/getSnapshots", "{}", code);
+        if (body == null || code[0] != 200) return null;
+        try {
+            JSONArray arr = new JSONArray(new String(body, StandardCharsets.UTF_8));
+            List<Long> ids = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null && o.has("id")) ids.add(o.optLong("id"));
+            }
+            return ids;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean startGkdService(String pkg, String serviceClass, String token, boolean capture) {
+        try {
+            Intent i = new Intent();
+            i.setComponent(new ComponentName(pkg, serviceClass));
+            if (getPackageManager().resolveService(i, 0) == null) return false;
+            i.putExtra("token", token);
+            if (capture) {
+                i.putExtra("method", "capture-snapshot");
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(i);
+            } else {
+                startService(i);
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void requestOverlayPermission() {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void bringAppToFront() {
+        try {
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void captureFromGkdWorker(String tokenInput, int port, boolean autoStartHttp, int delaySeconds) {
+        try {
+            String token = extractGkdToken(tokenInput);
+            if (token.isEmpty()) {
+                postGkdStatus("请先填写 GKD 外部调用 Token，或粘贴 GKD 里复制的完整命令", "err");
+                return;
+            }
+            String pkg = findGkdPackage();
+            if (pkg == null) {
+                postGkdStatus("未检测到 GKD（li.songe.gkd），请先安装或更新 GKD", "err");
+                return;
+            }
+
+            if (delaySeconds > 0) {
+                runOnUiThread(() -> moveTaskToBack(true));
+                Thread.sleep(delaySeconds * 1000L);
+            }
+
+            List<Long> ids = gkdSnapshotIds(port);
+            if (ids == null) {
+                if (!autoStartHttp) {
+                    postGkdStatus("GKD 的 HTTP 服务未运行（127.0.0.1:" + port + "）。请在 GKD → 设置 → 高级设置 → HTTP服务 中开启，或勾选「自动开启 GKD HTTP 服务」", "err");
+                    return;
+                }
+                postGkdStatus("正在开启 GKD 的 HTTP 服务（用于取回快照）...", "info");
+                if (!startGkdService(pkg, GKD_HTTP_SERVICE, token, false)) {
+                    postGkdStatus("无法启动 GKD HTTP 服务：Token 可能不正确，或 GKD 版本过旧", "err");
+                    return;
+                }
+                for (int i = 0; i < 15 && ids == null; i++) {
+                    Thread.sleep(300);
+                    ids = gkdSnapshotIds(port);
+                }
+                if (ids == null) {
+                    postGkdStatus("连接 GKD HTTP 服务失败：请检查 Token 是否正确（GKD → 设置 → 高级设置 → 外部调用）", "err");
+                    return;
+                }
+            }
+
+            long beforeMax = 0;
+            for (long id : ids) {
+                if (id > beforeMax) beforeMax = id;
+            }
+
+            long startedAt = System.currentTimeMillis();
+            postGkdStatus("正在调用 GKD 抓取当前屏幕...", "info");
+            if (!startGkdService(pkg, GKD_EXPOSE_SERVICE, token, true)) {
+                postGkdStatus("启动 GKD 快照服务失败：当前 GKD 版本可能不支持外部调用，请更新 GKD", "err");
+                return;
+            }
+
+            long foundId = -1;
+            long deadline = System.currentTimeMillis() + 12000;
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(400);
+                List<Long> now = gkdSnapshotIds(port);
+                if (now == null) continue;
+                for (long id : now) {
+                    if (id > beforeMax && id >= startedAt - 2000 && id > foundId) foundId = id;
+                }
+                if (foundId > 0) break;
+            }
+            if (foundId <= 0) {
+                postGkdStatus("未收到新快照：请确认 GKD 无障碍服务已开启、Token 正确（若 GKD 提示 token 无效请重新复制）", "err");
+                return;
+            }
+
+            postGkdStatus("快照已生成，正在取回...", "info");
+            byte[] snapshotBytes = gkdHttp(port, "/api/getSnapshot", "{\"id\":" + foundId + "}", null);
+            byte[] shotBytes = gkdHttp(port, "/api/getScreenshot", "{\"id\":" + foundId + "}", null);
+            if (snapshotBytes == null || shotBytes == null) {
+                postGkdStatus("取回快照内容失败：GKD 可能尚未保存完成，请重试", "err");
+                return;
+            }
+            final String snapshotJson = new String(snapshotBytes, StandardCharsets.UTF_8);
+            final String shotB64 = Base64.encodeToString(shotBytes, Base64.NO_WRAP);
+            runOnUiThread(() -> {
+                bringAppToFront();
+                if (webView == null) return;
+                String js = "window.onGkdCapturedSnapshot && window.onGkdCapturedSnapshot("
+                        + JSONObject.quote(snapshotJson) + "," + JSONObject.quote(shotB64) + ");";
+                webView.evaluateJavascript(js, null);
+            });
+        } catch (Exception e) {
+            postGkdStatus("抓取失败：" + e.getMessage(), "err");
+        }
+    }
+
     private class AndroidBridge {
         @JavascriptInterface
         public void copyToClipboard(String text) {
@@ -307,6 +544,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopLocalServer() {
             localSubServer.stop();
+        }
+
+        @JavascriptInterface
+        public void captureFromGkd(String tokenInput, String portStr, int delaySeconds, boolean autoStartHttp) {
+            int port = parseGkdPort(portStr);
+            int delay = Math.max(0, Math.min(15, delaySeconds));
+            if (delay > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(MainActivity.this)) {
+                requestOverlayPermission();
+                postGkdStatus("首次使用需要授予「显示在其他应用上层」权限（用于切到目标界面后抓取），授权后请再点一次", "err");
+                return;
+            }
+            new Thread(() -> captureFromGkdWorker(tokenInput, port, autoStartHttp, delay)).start();
         }
 
         @JavascriptInterface
