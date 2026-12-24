@@ -1,0 +1,2644 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>GKD规则工坊 · 快照可视化规则生成器</title>
+  <style>
+    :root {
+      --bg: #0e1118;
+      --surface: #161a24;
+      --surface-2: #1e2432;
+      --surface-3: #272f40;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.17);
+      --text: #eef2f8;
+      --text-2: #a8b3c7;
+      --text-3: #75829a;
+      --primary: #7aa7ff;
+      --primary-strong: #5c91ff;
+      --primary-bg: rgba(122, 167, 255, 0.15);
+      --primary-text: #091224;
+      --ok: #5cd68d;
+      --ok-bg: rgba(92, 214, 141, 0.14);
+      --warn: #ffb85c;
+      --warn-bg: rgba(255, 184, 92, 0.14);
+      --err: #ff7c78;
+      --err-bg: rgba(255, 124, 120, 0.14);
+      --code-bg: #0a0d13;
+      --tok-key: #82aaff;
+      --tok-str: #9de28c;
+      --tok-num: #ffcb6b;
+      --tok-bool: #f78c6c;
+      --tok-punc: #7e8aa3;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f2f4f8;
+      --surface: #ffffff;
+      --surface-2: #eff2f7;
+      --surface-3: #e3e8f1;
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text: #141923;
+      --text-2: #4b5565;
+      --text-3: #707b8f;
+      --primary: #2563eb;
+      --primary-strong: #1d4ed8;
+      --primary-bg: rgba(37, 99, 235, 0.10);
+      --primary-text: #ffffff;
+      --ok: #15803d;
+      --ok-bg: rgba(22, 163, 74, 0.12);
+      --warn: #b45309;
+      --warn-bg: rgba(217, 119, 6, 0.13);
+      --err: #dc2626;
+      --err-bg: rgba(220, 38, 38, 0.11);
+      --code-bg: #101521;
+      --tok-key: #82aaff;
+      --tok-str: #9de28c;
+      --tok-num: #ffcb6b;
+      --tok-bool: #f78c6c;
+      --tok-punc: #8995ab;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 56px;
+      padding: 0 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), #5de0e6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #081120;
+      flex-shrink: 0;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: -0.4px;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 750;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .env-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok);
+      flex-shrink: 0;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn, .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 35px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .icon-btn { width: 35px; padding: 0; }
+    .pill-btn.primary { background: var(--primary); border-color: transparent; color: var(--primary-text); }
+    .pill-btn.ghost { background: transparent; border-color: var(--border); }
+    .icon-btn:active, .pill-btn:active, .btn:active { transform: scale(0.97); }
+    .pill-btn:disabled, .icon-btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+    /* 顶层工作流导航 */
+    .main-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 56px;
+      z-index: 35;
+    }
+
+    .nav-btn {
+      height: 40px;
+      border: none;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      white-space: nowrap;
+    }
+
+    .nav-btn.active {
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+
+    .nav-count {
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-btn.active .nav-count {
+      background: var(--primary);
+      color: var(--primary-text);
+    }
+
+    .sr-file {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .main-container {
+      flex: 1;
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 12px calc(22px + var(--safe-bottom));
+    }
+
+    .view { display: flex; flex-direction: column; gap: 12px; }
+    .hidden { display: none !important; }
+
+    /* 通用卡片与按钮 */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 750;
+      margin: 0;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-top: 2px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 46px;
+      padding: 0 16px;
+      border-radius: 13px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn.sm { min-height: 36px; padding: 0 12px; font-size: 12.5px; border-radius: 10px; }
+    .btn.primary { background: var(--primary); border-color: transparent; color: var(--primary-text); }
+    .btn.primary:hover { background: var(--primary-strong); }
+    .btn.ok { background: var(--ok); border-color: transparent; color: #052010; }
+    .btn.danger { background: var(--err-bg); border-color: transparent; color: var(--err); }
+    .btn.block { width: 100%; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* 导入英雄区 */
+    .hero-import {
+      text-align: center;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hero-import.dragover {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+    }
+
+    .hero-badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: var(--primary-bg);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-import h1 { margin: 0; font-size: 18px; font-weight: 750; }
+    .hero-import p { margin: 0; font-size: 13px; color: var(--text-2); max-width: 420px; }
+    .import-actions { width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 9px; }
+
+    /* 快照库列表 */
+    .snap-list { display: flex; flex-direction: column; gap: 8px; }
+    .snap-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .snap-item.active { border-color: var(--primary); background: var(--primary-bg); }
+    .snap-thumb {
+      width: 44px;
+      height: 76px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #0a0d13;
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+    .snap-item-info { flex: 1; min-width: 0; }
+    .snap-item-name { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .snap-item-meta { font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .snap-item-actions { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+
+    /* 编辑器布局 */
+    .editor-grid { display: flex; flex-direction: column; gap: 12px; }
+    @media (min-width: 920px) {
+      .editor-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 460px;
+        align-items: start;
+        gap: 16px;
+      }
+      .stage-col { position: sticky; top: 116px; }
+    }
+
+    .snapshot-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      flex-wrap: wrap;
+    }
+
+    .snap-meta { min-width: 0; flex: 1; }
+    .snap-app { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .snap-sub { font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .toggle-chip {
+      height: 31px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .toggle-chip.active { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+
+    .canvas-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #05070b;
+      border: 1px solid var(--border-strong);
+      cursor: crosshair;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    .canvas-wrap canvas { display: block; width: 100%; height: auto; }
+    .canvas-tip {
+      font-size: 12px;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 430px;
+      gap: 8px;
+    }
+
+    .match-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .match-badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .match-badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .match-badge.err { background: var(--err-bg); color: var(--err); }
+    .match-badge.idle { background: var(--surface-2); color: var(--text-3); }
+
+    /* 节点切换条 */
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .node-nav {
+      padding: 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .node-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .node-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; }
+    .node-title code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--primary-bg);
+      color: var(--primary);
+      padding: 2px 7px;
+      border-radius: 7px;
+    }
+    .node-bounds { font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); }
+    .hier-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .hier-btn {
+      height: 36px;
+      padding: 0 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hier-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+    .overlap-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .overlap-strip::-webkit-scrollbar { display: none; }
+    .overlap-pill {
+      flex-shrink: 0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+    .overlap-pill.active { background: var(--primary); border-color: transparent; color: var(--primary-text); font-weight: 700; }
+
+    .sub-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 6px; gap: 4px; border-bottom: 1px solid var(--border); }
+    .sub-tab-btn {
+      height: 38px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .sub-tab-btn.active { background: var(--primary-bg); color: var(--primary); }
+    .tab-body { padding: 12px; display: flex; flex-direction: column; gap: 11px; }
+
+    /* 选择器预览 */
+    .selector-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .selector-box-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #91a0bb; }
+    .selector-code { font-family: var(--font-mono); font-size: 12.2px; color: #9de28c; word-break: break-all; line-height: 1.5; }
+    .mini-link {
+      border: none;
+      background: rgba(255, 255, 255, 0.09);
+      color: #d4def5;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    /* 属性开关列表 */
+    .prop-list { display: flex; flex-direction: column; gap: 7px; }
+    .prop-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .prop-row.checked { border-color: var(--primary); background: var(--primary-bg); }
+    .prop-check { width: 21px; height: 21px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer; }
+    .prop-main { flex: 1; min-width: 0; cursor: pointer; }
+    .prop-name { font-size: 12.5px; font-weight: 700; }
+    .prop-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); margin-left: 4px; }
+    .prop-tag.qf { background: var(--primary-bg); color: var(--primary); }
+    .prop-val { font-family: var(--font-mono); font-size: 11.8px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .prop-op { height: 32px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); padding: 0 5px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; flex-shrink: 0; }
+
+    /* 表单 */
+    .form-grid { display: flex; flex-direction: column; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field label { font-size: 12px; font-weight: 650; color: var(--text-2); }
+    .input, .select {
+      width: 100%;
+      height: 41px;
+      padding: 0 11px;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--primary); }
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-chip {
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-chip.active { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .switch-title { font-size: 13px; font-weight: 650; }
+    .switch-desc { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+    .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; display: inline-block; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; transition: background 0.16s; }
+    .slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: var(--text-2); transition: transform 0.16s; }
+    .switch input:checked + .slider { background: var(--primary); border-color: transparent; }
+    .switch input:checked + .slider::before { transform: translateX(20px); background: var(--primary-text); }
+
+    /* 规则库 */
+    .app-group-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .app-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .app-group-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .rule-group-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .rule-group-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rule-group-name { font-weight: 700; font-size: 13.5px; }
+    .rule-group-meta { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); }
+    .rule-match-line { font-family: var(--font-mono); font-size: 11.5px; color: var(--tok-str); background: var(--code-bg); padding: 6px 8px; border-radius: 8px; word-break: break-all; }
+
+    /* 代码输出 */
+    .code-panel {
+      background: var(--code-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12px;
+      color: #a3b0c8;
+      font-weight: 600;
+    }
+    pre.code-view {
+      margin: 0;
+      padding: 12px;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: #e6ecf7;
+      max-height: 360px;
+    }
+    .tok-key { color: var(--tok-key); }
+    .tok-str { color: var(--tok-str); }
+    .tok-num { color: var(--tok-num); }
+    .tok-bool { color: var(--tok-bool); }
+
+    .server-box {
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .server-url {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--code-bg);
+      color: var(--primary);
+      word-break: break-all;
+    }
+
+    .usage-tip {
+      background: var(--primary-bg);
+      border: 1px solid rgba(122, 167, 255, 0.25);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    /* 弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.62);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    @media (min-width: 720px) { .modal-backdrop { align-items: center; } }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: var(--shadow);
+    }
+    .modal h2 { margin: 0; font-size: 16px; }
+    .modal p { margin: 0; font-size: 13px; color: var(--text-2); }
+    .file-slot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--border-strong);
+      background: var(--surface-2);
+      cursor: pointer;
+    }
+    .file-slot.ready { border-style: solid; border-color: var(--ok); background: var(--ok-bg); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: #1d2433;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 120;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.ok { border-color: rgba(92, 214, 141, 0.55); }
+    .toast.err { border-color: rgba(255, 124, 120, 0.55); }
+
+    .empty-mini {
+      text-align: center;
+      padding: 20px 12px;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">GKD</div>
+        <div class="brand-title">GKD规则工坊</div>
+        <span class="env-badge hidden" id="apkBadge">APK</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="pill-btn ghost" id="btnTopDemo" type="button">演示</button>
+        <button class="pill-btn primary" id="btnTopImport" type="button">导入</button>
+        <button class="icon-btn" id="btnTheme" type="button" title="切换深浅色" aria-label="切换深浅色">
+          <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="main-nav" aria-label="功能导航">
+      <button class="nav-btn active" data-view="snapshots" type="button">快照库 <span class="nav-count" id="cntSnapshots">0</span></button>
+      <button class="nav-btn" data-view="editor" type="button">点选编辑</button>
+      <button class="nav-btn" data-view="rules" type="button">规则库 <span class="nav-count" id="cntRules">0</span></button>
+      <button class="nav-btn" data-view="export" type="button">导入 GKD</button>
+    </nav>
+
+    <input class="sr-file" id="inputZip" type="file" accept=".zip,application/zip,application/x-zip-compressed">
+    <input class="sr-file" id="inputImage" type="file" accept="image/*">
+    <input class="sr-file" id="inputJson" type="file" accept=".json,application/json">
+
+    <main class="main-container">
+      <!-- 视图 1：快照导入与本地库 -->
+      <section class="view" id="viewSnapshots">
+        <div class="card hero-import" id="dropZone">
+          <div class="hero-badge">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"></rect><circle cx="12" cy="11" r="3"></circle><path d="M9 17h6"></path></svg>
+          </div>
+          <h1>接收快照，全流程生成 GKD 规则</h1>
+          <p>支持系统分享（<code>ACTION_SEND</code>）接收 GKD 快照 <strong>.zip</strong> 或手动选择文件。解析后自动保存到本地快照库，点选生成规则后直接导入 GKD。</p>
+          <div class="import-actions">
+            <button class="btn primary block" id="btnPickZip" type="button">选择快照 .zip 文件</button>
+            <div class="btn-row">
+              <button class="btn" id="btnOpenPairModal" type="button">截图 + JSON</button>
+              <button class="btn" id="btnLoadDemo" type="button">加载演示快照</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">本地快照库</h2>
+              <div class="card-sub">已导入的快照会保存在本机，可随时切换继续制作规则</div>
+            </div>
+            <button class="btn sm danger" id="btnClearSnaps" type="button">清空</button>
+          </div>
+          <div class="snap-list" id="snapList">
+            <div class="empty-mini">还没有保存快照，点击上方导入或加载演示快照</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 2：点选截图与属性编辑 -->
+      <section class="view hidden" id="viewEditor">
+        <div id="editorEmpty" class="card empty-mini">
+          还没有打开快照，请先到「快照库」导入快照或加载演示快照。
+          <div style="margin-top:12px;">
+            <button class="btn primary sm" id="btnGoLoadDemo" type="button">立即加载演示快照</button>
+          </div>
+        </div>
+
+        <div id="editorWorkspace" class="editor-grid hidden">
+          <div class="stage-col" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="snapshot-bar">
+              <div class="snap-meta">
+                <div class="snap-app" id="snapAppTitle">演示应用</div>
+                <div class="snap-sub" id="snapSubInfo">com.example.demo · 0 个节点</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="toggle-chip" id="btnToggleAllBoxes" type="button">全部框</button>
+                <button class="toggle-chip active" id="btnToggleMatchBoxes" type="button">命中框</button>
+              </div>
+            </div>
+
+            <div class="canvas-card">
+              <div class="canvas-wrap" id="canvasWrap">
+                <canvas id="snapCanvas"></canvas>
+              </div>
+              <div class="canvas-tip">
+                <span id="tapHint">点击截图上任意按钮或文字开始</span>
+                <span class="match-badge idle" id="topMatchBadge">未选中</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-col">
+            <div class="panel-card">
+              <div class="node-nav">
+                <div class="node-title-row">
+                  <div class="node-title">
+                    <code id="selShortName">未选中</code>
+                    <span id="selPreviewText" style="font-size:12.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+                  </div>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3);" id="selNodeMeta">#-</span>
+                </div>
+                <div class="node-bounds" id="selBoundsText">坐标：- · 层级：-</div>
+                <div class="hier-btns">
+                  <button class="hier-btn" id="btnParentNode" type="button" disabled>↑ 父节点</button>
+                  <button class="hier-btn" id="btnChildNode" type="button" disabled>↓ 子节点</button>
+                  <button class="hier-btn" id="btnNextOverlap" type="button" disabled>⇄ 重叠 0/0</button>
+                </div>
+                <div class="overlap-strip hidden" id="overlapStrip"></div>
+              </div>
+
+              <div class="sub-tabs">
+                <button class="sub-tab-btn active" data-subtab="props" type="button">属性选择器</button>
+                <button class="sub-tab-btn" data-subtab="group" type="button">保存到规则组</button>
+              </div>
+
+              <div class="tab-body" id="subtabProps">
+                <div class="selector-box">
+                  <div class="selector-box-head">
+                    <span>实时选择器</span>
+                    <span class="match-badge idle" id="panelMatchBadge">命中 0 个</span>
+                  </div>
+                  <div class="selector-code" id="selectorPreview">请先点击截图上的目标节点</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="mini-link" id="btnAutoRecommend" type="button">推荐唯一组合</button>
+                    <button class="mini-link" id="btnClearProps" type="button">清空勾选</button>
+                    <button class="mini-link" id="btnCopySelector" type="button">复制选择器</button>
+                    <button class="mini-link" id="btnQuickSaveGroup" type="button" style="background:rgba(122,167,255,0.28);color:#fff;">→ 保存到规则组</button>
+                  </div>
+                </div>
+                <div class="prop-list" id="propList"></div>
+              </div>
+
+              <div class="tab-body hidden" id="subtabGroup">
+                <div class="form-grid">
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="inpAppId">应用包名 (id)</label>
+                      <input class="input" id="inpAppId" type="text" placeholder="com.example.app">
+                    </div>
+                    <div class="field">
+                      <label for="inpAppName">应用名称 (name)</label>
+                      <input class="input" id="inpAppName" type="text" placeholder="应用名">
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="inpGroupName">规则组名称（同包名自动合并）</label>
+                    <input class="input" id="inpGroupName" type="text" value="开屏广告">
+                    <div class="preset-chips" id="presetGroupChips">
+                      <button class="preset-chip active" data-group="开屏广告" type="button">开屏广告</button>
+                      <button class="preset-chip" data-group="弹窗关闭" type="button">弹窗关闭</button>
+                      <button class="preset-chip" data-group="更新提示" type="button">更新提示</button>
+                      <button class="preset-chip" data-group="青少年模式" type="button">青少年模式</button>
+                      <button class="preset-chip" data-group="局部广告" type="button">局部广告</button>
+                    </div>
+                  </div>
+
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="inpGroupKey">规则组序号 (key)</label>
+                      <input class="input" id="inpGroupKey" type="number" min="1" step="1" value="1">
+                    </div>
+                    <div class="field">
+                      <label for="inpAction">触发动作 (action)</label>
+                      <select class="select" id="inpAction">
+                        <option value="clickCenter">点击中心 (clickCenter)</option>
+                        <option value="clickNode">点击节点 (clickNode)</option>
+                        <option value="click">智能点击 (click)</option>
+                        <option value="longClickCenter">长按中心 (longClickCenter)</option>
+                        <option value="back">返回键 (back)</option>
+                        <option value="none">仅匹配不点击 (none)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="switch-row">
+                    <div>
+                      <div class="switch-title">快速查询 (fastQuery)</div>
+                      <div class="switch-desc" id="fastQueryHint">大幅提升匹配速度（旧版称为 quickFind）</div>
+                    </div>
+                    <label class="switch"><input id="chkFastQuery" type="checkbox" checked><span class="slider"></span></label>
+                  </div>
+
+                  <div class="switch-row">
+                    <div>
+                      <div class="switch-title">限定当前界面 (activityIds)</div>
+                      <div class="switch-desc">避免在其他页面误触，推荐开启</div>
+                    </div>
+                    <label class="switch"><input id="chkUseActivity" type="checkbox" checked><span class="slider"></span></label>
+                  </div>
+
+                  <div class="field" id="activityInputWrap">
+                    <label for="inpActivityId">界面名称 (activityId)</label>
+                    <input class="input" id="inpActivityId" type="text" placeholder="自动从快照读取">
+                  </div>
+
+                  <div class="switch-row">
+                    <div>
+                      <div class="switch-title">默认启用此规则组</div>
+                      <div class="switch-desc">可在「规则库」随时开关</div>
+                    </div>
+                    <label class="switch"><input id="chkGroupEnable" type="checkbox" checked><span class="slider"></span></label>
+                  </div>
+
+                  <button class="btn primary block" id="btnSaveRuleGroup" type="button">保存此规则到本地规则库</button>
+                  <button class="btn block" id="btnSaveAndAppend" type="button">+ 追加到同名规则组 (多条 matches)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 3：规则库管理 -->
+      <section class="view hidden" id="viewRules">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">本地规则库（按包名自动合并）</h2>
+              <div class="card-sub">管理所有已保存的应用规则组，支持开关、编辑、删除与总览</div>
+            </div>
+            <button class="btn sm primary" id="btnGoExport" type="button">去导入 GKD</button>
+          </div>
+          <div id="rulesContainer" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="empty-mini">还没有保存任何规则组。在「点选编辑」选好节点后点击「保存此规则到本地规则库」。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 4：导出与直接导入 GKD -->
+      <section class="view hidden" id="viewExport">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">订阅元数据</h2>
+              <div class="card-sub">自动汇总规则库里的全部启用/禁用规则，生成标准 <code>gkd.json5</code></div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field-row">
+              <div class="field">
+                <label for="inpSubId">订阅 ID (数字)</label>
+                <input class="input" id="inpSubId" type="number" value="20261224">
+              </div>
+              <div class="field">
+                <label for="inpSubVersion">版本号 (version)</label>
+                <input class="input" id="inpSubVersion" type="number" min="1" value="1">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="inpSubName">订阅名称</label>
+                <input class="input" id="inpSubName" type="text" value="GKD规则工坊·本地订阅">
+              </div>
+              <div class="field">
+                <label for="inpSubAuthor">作者</label>
+                <input class="input" id="inpSubAuthor" type="text" value="GKD规则工坊">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 三种直达导入方式 -->
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <h2 class="card-title">三种方式一键导入 GKD</h2>
+
+          <button class="btn primary block" id="btnCopyExportJson5" type="button" style="min-height:50px;">
+            1. 一键复制 JSON5 规则 / 订阅
+          </button>
+
+          <div class="btn-row">
+            <button class="btn ok" id="btnShareGkdFile" type="button">2. 分享 / 唤起 GKD</button>
+            <button class="btn" id="btnDownloadGkdFile" type="button">保存 gkd.json5</button>
+          </div>
+
+          <div class="server-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">3. 本地回环订阅服务（APK 内置）</div>
+                <div style="font-size:11.5px;color:var(--text-3);" id="serverStatusText">启动后通过 127.0.0.1 供 GKD 远程订阅一键拉取</div>
+              </div>
+              <button class="btn sm primary" id="btnToggleServer" type="button">启动服务</button>
+            </div>
+            <div class="server-url hidden" id="serverUrlBox">http://127.0.0.1:0/gkd.json5</div>
+            <div class="btn-row hidden" id="serverActionsRow">
+              <button class="btn sm" id="btnCopyServerUrl" type="button">复制订阅链接</button>
+              <button class="btn sm primary" id="btnOpenGkdApp" type="button">尝试打开 GKD</button>
+            </div>
+          </div>
+
+          <div class="usage-tip">
+            <strong>导入提示：</strong>单条应用规则可粘贴到 GKD「<strong>订阅 → 本地订阅 → 应用规则 → +</strong>」；完整订阅文件 <code>gkd.json5</code> 可通过「订阅 → + → 添加订阅链接」或系统分享直接导入。
+          </div>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-head">
+            <div style="display:flex;gap:6px;">
+              <button class="mini-link" id="btnModeFullSub" type="button" style="background:rgba(122,167,255,0.28);color:#fff;">完整订阅 gkd.json5</button>
+              <button class="mini-link" id="btnModeSingleApp" type="button">当前应用规则</button>
+            </div>
+            <button class="mini-link" id="btnBumpVersion" type="button">版本 +1</button>
+          </div>
+          <pre class="code-view" id="json5Output"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 双文件降级导入弹窗 -->
+  <div class="modal-backdrop hidden" id="pairModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2>导入快照（截图 + JSON）</h2>
+      <p>分别选择 GKD 快照中的 1 张截图和 1 个 .json 文件：</p>
+      <div class="file-slot" id="slotImage">
+        <div>
+          <div style="font-weight:700;font-size:13.5px;">1. 快照截图 (.png / .jpg / .webp)</div>
+          <div style="font-size:11.5px;color:var(--text-3);" id="slotImageName">点击选择截图文件</div>
+        </div>
+        <span style="font-weight:700;color:var(--primary);font-size:12.5px;">选择</span>
+      </div>
+      <div class="file-slot" id="slotJson">
+        <div>
+          <div style="font-weight:700;font-size:13.5px;">2. 节点数据 (.json)</div>
+          <div style="font-size:11.5px;color:var(--text-3);" id="slotJsonName">点击选择 snapshot.json</div>
+        </div>
+        <span style="font-weight:700;color:var(--primary);font-size:12.5px;">选择</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btnClosePairModal" type="button">取消</button>
+        <button class="btn primary" id="btnConfirmPair" type="button" disabled>加载快照</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY_RULES = 'gkd_studio_rules_v1';
+      const STORAGE_KEY_SUB = 'gkd_studio_sub_v1';
+      const STORAGE_KEY_SNAPS = 'gkd_studio_snaps_v1';
+      const hasAndroidBridge = () => typeof window.AndroidBridge === 'object' && window.AndroidBridge !== null;
+
+      // =========================================================
+      // 全局状态
+      // =========================================================
+      const state = {
+        view: 'snapshots',     // snapshots | editor | rules | export
+        subtab: 'props',       // props | group
+        exportMode: 'full',    // full | single
+        snapshots: [],         // [{ id, appId, appName, activityId, width, height, nodeCount, createdAt, rawJson, thumbDataUrl }]
+        activeSnapId: null,
+        snapshot: null,        // 解析后的当前快照
+        image: null,           // HTMLImageElement
+        selectedNodeId: null,
+        overlapIds: [],
+        childCycleIdx: 0,
+        lastTap: null,
+        showAllBoxes: false,
+        showMatchBoxes: true,
+        propConfig: {},
+        editingGroup: {
+          appId: '',
+          appName: '',
+          groupName: '开屏广告',
+          groupKey: 1,
+          action: 'clickCenter',
+          fastQuery: true,
+          useActivity: true,
+          activityId: '',
+          enable: true,
+        },
+        // 规则库: [{ id: appId, name: appName, groups: [{ key, name, enable, fastQuery, activityIds, rules: [{ matches, action }] }] }]
+        apps: [],
+        subMeta: {
+          id: 20261224,
+          name: 'GKD规则工坊·本地订阅',
+          version: 1,
+          author: 'GKD规则工坊',
+        },
+        serverRunning: false,
+        serverUrl: '',
+        pendingImageFile: null,
+        pendingJsonFile: null,
+      };
+
+      const PROP_DEFS = [
+        { key: 'vid',           label: '短 ID (vid)',           type: 'string', qf: true,  tip: '最稳定' },
+        { key: 'id',            label: '完整 ID (id)',          type: 'string', qf: true,  tip: '稳定' },
+        { key: 'text',          label: '文本内容 (text)',       type: 'string', qf: true,  tip: '常用' },
+        { key: 'desc',          label: '无障碍描述 (desc)',     type: 'string', qf: true,  tip: '常用' },
+        { key: 'name',          label: '控件类型 (name)',       type: 'string', qf: false, tip: '辅助' },
+        { key: 'clickable',     label: '可点击 (clickable)',    type: 'bool',   qf: false },
+        { key: 'depth',         label: '层级深度 (depth)',      type: 'number', qf: false },
+        { key: 'childCount',    label: '子节点数 (childCount)', type: 'number', qf: false },
+        { key: 'index',         label: '兄弟序号 (index)',      type: 'number', qf: false },
+        { key: 'enabled',       label: '启用状态 (enabled)',    type: 'bool',   qf: false },
+        { key: 'checkable',     label: '可勾选 (checkable)',    type: 'bool',   qf: false },
+        { key: 'checked',       label: '已勾选 (checked)',      type: 'bool',   qf: false },
+        { key: 'editable',      label: '可编辑 (editable)',     type: 'bool',   qf: false },
+        { key: 'focusable',     label: '可聚焦 (focusable)',    type: 'bool',   qf: false },
+        { key: 'visibleToUser', label: '可见 (visibleToUser)',  type: 'bool',   qf: false },
+      ];
+      const STRING_OPS = [
+        { value: '=', label: '= 等于' },
+        { value: '*=', label: '*= 包含' },
+        { value: '^=', label: '^= 开头' },
+        { value: '$=', label: '$= 结尾' },
+        { value: '!=', label: '!= 不等' },
+      ];
+      const BASIC_OPS = [{ value: '=', label: '=' }, { value: '!=', label: '!=' }];
+      const NUM_OPS = [{ value: '=', label: '=' }, { value: '!=', label: '!=' }, { value: '>', label: '>' }, { value: '<', label: '<' }];
+
+      const $ = (id) => document.getElementById(id);
+      const el = {
+        html: document.documentElement,
+        apkBadge: $('apkBadge'),
+        cntSnapshots: $('cntSnapshots'),
+        cntRules: $('cntRules'),
+        viewSnapshots: $('viewSnapshots'),
+        viewEditor: $('viewEditor'),
+        viewRules: $('viewRules'),
+        viewExport: $('viewExport'),
+        dropZone: $('dropZone'),
+        snapList: $('snapList'),
+        editorEmpty: $('editorEmpty'),
+        editorWorkspace: $('editorWorkspace'),
+        snapCanvas: $('snapCanvas'),
+        canvasWrap: $('canvasWrap'),
+        snapAppTitle: $('snapAppTitle'),
+        snapSubInfo: $('snapSubInfo'),
+        tapHint: $('tapHint'),
+        topMatchBadge: $('topMatchBadge'),
+        panelMatchBadge: $('panelMatchBadge'),
+        btnToggleAllBoxes: $('btnToggleAllBoxes'),
+        btnToggleMatchBoxes: $('btnToggleMatchBoxes'),
+        selShortName: $('selShortName'),
+        selPreviewText: $('selPreviewText'),
+        selNodeMeta: $('selNodeMeta'),
+        selBoundsText: $('selBoundsText'),
+        btnParentNode: $('btnParentNode'),
+        btnChildNode: $('btnChildNode'),
+        btnNextOverlap: $('btnNextOverlap'),
+        overlapStrip: $('overlapStrip'),
+        subtabProps: $('subtabProps'),
+        subtabGroup: $('subtabGroup'),
+        selectorPreview: $('selectorPreview'),
+        propList: $('propList'),
+        inpAppId: $('inpAppId'),
+        inpAppName: $('inpAppName'),
+        inpGroupName: $('inpGroupName'),
+        inpGroupKey: $('inpGroupKey'),
+        inpAction: $('inpAction'),
+        chkFastQuery: $('chkFastQuery'),
+        fastQueryHint: $('fastQueryHint'),
+        chkUseActivity: $('chkUseActivity'),
+        activityInputWrap: $('activityInputWrap'),
+        inpActivityId: $('inpActivityId'),
+        chkGroupEnable: $('chkGroupEnable'),
+        rulesContainer: $('rulesContainer'),
+        inpSubId: $('inpSubId'),
+        inpSubVersion: $('inpSubVersion'),
+        inpSubName: $('inpSubName'),
+        inpSubAuthor: $('inpSubAuthor'),
+        serverStatusText: $('serverStatusText'),
+        btnToggleServer: $('btnToggleServer'),
+        serverUrlBox: $('serverUrlBox'),
+        serverActionsRow: $('serverActionsRow'),
+        btnModeFullSub: $('btnModeFullSub'),
+        btnModeSingleApp: $('btnModeSingleApp'),
+        json5Output: $('json5Output'),
+        pairModal: $('pairModal'),
+        slotImage: $('slotImage'),
+        slotJson: $('slotJson'),
+        slotImageName: $('slotImageName'),
+        slotJsonName: $('slotJsonName'),
+        btnConfirmPair: $('btnConfirmPair'),
+        inputZip: $('inputZip'),
+        inputImage: $('inputImage'),
+        inputJson: $('inputJson'),
+        toast: $('toast'),
+        themeIcon: $('themeIcon'),
+      };
+
+      // =========================================================
+      // 通用工具与持久化
+      // =========================================================
+      let toastTimer = null;
+      function showToast(msg, type = 'info') {
+        el.toast.textContent = msg;
+        el.toast.className = 'toast show' + (type === 'ok' ? ' ok' : type === 'err' ? ' err' : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.toast.className = 'toast'; }, 2700);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function escapeSelectorString(str) {
+        return String(str).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+      }
+
+      function jsSingleQuote(str) {
+        return "'" + String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n') + "'";
+      }
+
+      function storageSet(key, val) {
+        const text = JSON.stringify(val);
+        try {
+          if (hasAndroidBridge() && typeof window.AndroidBridge.saveData === 'function') {
+            window.AndroidBridge.saveData(key, text);
+            return;
+          }
+        } catch (_) {}
+        try { localStorage.setItem(key, text); } catch (_) {}
+      }
+
+      function storageGet(key, fallback) {
+        try {
+          if (hasAndroidBridge() && typeof window.AndroidBridge.loadData === 'function') {
+            const raw = window.AndroidBridge.loadData(key);
+            if (raw) return JSON.parse(raw);
+          }
+        } catch (_) {}
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return fallback;
+      }
+
+      function persistRules() {
+        storageSet(STORAGE_KEY_RULES, state.apps);
+        storageSet(STORAGE_KEY_SUB, state.subMeta);
+      }
+
+      function persistSnapshots() {
+        // 控制体积：最多保留最近 6 张快照（含缩略图）
+        const slim = state.snapshots.slice(0, 6);
+        state.snapshots = slim;
+        storageSet(STORAGE_KEY_SNAPS, slim);
+      }
+
+      async function copyText(text, okMsg = '已复制到剪贴板') {
+        if (!text) return;
+        try {
+          if (hasAndroidBridge() && typeof window.AndroidBridge.copyToClipboard === 'function') {
+            window.AndroidBridge.copyToClipboard(text);
+            showToast(okMsg, 'ok');
+            return;
+          }
+        } catch (_) {}
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast(okMsg, 'ok');
+            return;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) showToast(okMsg, 'ok');
+          else showToast('复制失败，请长按代码手动复制', 'err');
+        } catch (_) {
+          showToast('复制失败，请长按代码手动复制', 'err');
+        }
+      }
+
+      function applyTheme(theme) {
+        el.html.setAttribute('data-theme', theme);
+        try { localStorage.setItem('gkd_builder_theme', theme); } catch (_) {}
+        el.themeIcon.innerHTML = theme === 'dark'
+          ? '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>'
+          : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+      }
+
+      function makeThumbnailDataUrl(img, maxW = 540) {
+        const ratio = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+        c.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.8);
+      }
+
+      // =========================================================
+      // 纯 JS ZIP 解析（STORE + DEFLATE）
+      // =========================================================
+      async function inflateRawBytes(compressed) {
+        if (typeof DecompressionStream !== 'undefined') {
+          const ds = new DecompressionStream('deflate-raw');
+          const writer = ds.writable.getWriter();
+          writer.write(compressed);
+          writer.close();
+          return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+        }
+        throw new Error('当前环境不支持内置 ZIP 解压，请使用「截图 + JSON」');
+      }
+
+      async function parseZipEntries(arrayBuffer) {
+        const view = new DataView(arrayBuffer);
+        const bytes = new Uint8Array(arrayBuffer);
+        let eocdOffset = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+        }
+        if (eocdOffset === -1) throw new Error('不是有效的 ZIP 文件');
+        const total = view.getUint16(eocdOffset + 10, true);
+        let ptr = view.getUint32(eocdOffset + 16, true);
+        const decoder = new TextDecoder('utf-8');
+        const entries = [];
+        for (let i = 0; i < total; i++) {
+          if (ptr + 46 > bytes.length || view.getUint32(ptr, true) !== 0x02014b50) break;
+          const method = view.getUint16(ptr + 10, true);
+          const compSize = view.getUint32(ptr + 20, true);
+          const nameLen = view.getUint16(ptr + 28, true);
+          const extraLen = view.getUint16(ptr + 30, true);
+          const commentLen = view.getUint16(ptr + 32, true);
+          const lhOffset = view.getUint32(ptr + 42, true);
+          const name = decoder.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+          ptr += 46 + nameLen + extraLen + commentLen;
+          if (name.endsWith('/') || lhOffset + 30 > bytes.length) continue;
+          const lhNameLen = view.getUint16(lhOffset + 26, true);
+          const lhExtraLen = view.getUint16(lhOffset + 28, true);
+          const start = lhOffset + 30 + lhNameLen + lhExtraLen;
+          entries.push({ name, method, rawSlice: bytes.subarray(start, start + compSize) });
+        }
+        const extract = async (entry) => {
+          if (entry.method === 0) return entry.rawSlice;
+          if (entry.method === 8) return await inflateRawBytes(entry.rawSlice);
+          throw new Error('不支持的 ZIP 压缩方式: ' + entry.method);
+        };
+        return { entries, extract };
+      }
+
+      function loadImageFromBlob(blob) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片加载失败')); };
+          img.src = url;
+        });
+      }
+
+      function loadImageFromDataUrl(dataUrl) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('图片加载失败'));
+          img.src = dataUrl;
+        });
+      }
+
+      function base64ToArrayBuffer(b64) {
+        const clean = b64.includes(',') ? b64.split(',')[1] : b64;
+        const bin = atob(clean);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+
+      // =========================================================
+      // GKD 快照 JSON 解析
+      // =========================================================
+      function parseBoundsString(s) {
+        if (typeof s !== 'string') return null;
+        const m = s.match(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]\s*\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/);
+        return m ? { left: +m[1], top: +m[2], right: +m[3], bottom: +m[4] } : null;
+      }
+
+      function extractBounds(rn, attr) {
+        for (const s of [attr, rn]) {
+          if (!s) continue;
+          if (typeof s.left === 'number' && typeof s.top === 'number' && typeof s.right === 'number' && typeof s.bottom === 'number') {
+            return { left: s.left, top: s.top, right: s.right, bottom: s.bottom };
+          }
+          if (typeof s.bounds === 'string') {
+            const p = parseBoundsString(s.bounds);
+            if (p) return p;
+          }
+          if (s.bounds && typeof s.bounds.left === 'number') {
+            return { left: +s.bounds.left, top: +s.bounds.top, right: +s.bounds.right, bottom: +s.bounds.bottom };
+          }
+        }
+        return null;
+      }
+
+      function parseGkdSnapshot(raw, fallbackW = 1080, fallbackH = 2400) {
+        if (!raw || typeof raw !== 'object' || !Array.isArray(raw.nodes) || !raw.nodes.length) {
+          throw new Error('快照 JSON 中未找到有效的 nodes 节点数组');
+        }
+        const nodeById = new Map();
+        const childrenById = new Map();
+        const nodes = raw.nodes.map((rn, idx) => {
+          const attr = rn.attr && typeof rn.attr === 'object' ? rn.attr : {};
+          const id = rn.id ?? idx;
+          const pid = rn.pid ?? -1;
+          const bounds = extractBounds(rn, attr);
+          const fullName = attr.name || rn.name || '';
+          const shortName = fullName ? fullName.split('.').pop() : '';
+          const rawId = attr.id ? String(attr.id) : '';
+          const vid = attr.vid ? String(attr.vid) : (rawId.includes(':id/') ? rawId.split(':id/').pop() : '');
+          const width = bounds ? Math.max(0, bounds.right - bounds.left) : 0;
+          const height = bounds ? Math.max(0, bounds.bottom - bounds.top) : 0;
+          const node = {
+            id, pid, bounds, width, height, area: width * height,
+            props: {
+              vid,
+              id: rawId,
+              text: attr.text != null && attr.text !== '' ? String(attr.text) : '',
+              desc: attr.desc != null && attr.desc !== '' ? String(attr.desc) : '',
+              name: fullName,
+              shortName,
+              clickable: typeof attr.clickable === 'boolean' ? attr.clickable : undefined,
+              depth: typeof attr.depth === 'number' ? attr.depth : (typeof rn.depth === 'number' ? rn.depth : undefined),
+              childCount: typeof attr.childCount === 'number' ? attr.childCount : undefined,
+              index: typeof rn.index === 'number' ? rn.index : (typeof attr.index === 'number' ? attr.index : undefined),
+              enabled: typeof attr.enabled === 'boolean' ? attr.enabled : undefined,
+              checkable: typeof attr.checkable === 'boolean' ? attr.checkable : undefined,
+              checked: typeof attr.checked === 'boolean' ? attr.checked : undefined,
+              editable: typeof attr.editable === 'boolean' ? attr.editable : undefined,
+              focusable: typeof attr.focusable === 'boolean' ? attr.focusable : undefined,
+              visibleToUser: typeof attr.visibleToUser === 'boolean' ? attr.visibleToUser : undefined,
+            },
+          };
+          nodeById.set(id, node);
+          if (!childrenById.has(pid)) childrenById.set(pid, []);
+          childrenById.get(pid).push(id);
+          return node;
+        });
+
+        const depthCache = new Map();
+        const calcDepth = (n, g = 0) => {
+          if (g > 200) return 0;
+          if (depthCache.has(n.id)) return depthCache.get(n.id);
+          if (typeof n.props.depth === 'number') return (depthCache.set(n.id, n.props.depth), n.props.depth);
+          if (n.pid === -1 || !nodeById.has(n.pid)) return (depthCache.set(n.id, 0), 0);
+          const d = calcDepth(nodeById.get(n.pid), g + 1) + 1;
+          depthCache.set(n.id, d);
+          return d;
+        };
+        for (const n of nodes) {
+          if (typeof n.props.depth !== 'number') n.props.depth = calcDepth(n);
+          if (typeof n.props.childCount !== 'number') n.props.childCount = (childrenById.get(n.id) || []).length;
+        }
+        return {
+          appId: raw.appId || raw.packageName || 'com.example.app',
+          appName: raw.appName || raw.app_name || '目标应用',
+          activityId: raw.activityId || raw.activity || '',
+          width: Number(raw.screenWidth) || fallbackW,
+          height: Number(raw.screenHeight) || fallbackH,
+          nodes, nodeById, childrenById,
+        };
+      }
+
+      // =========================================================
+      // 选择器构造与实时匹配
+      // =========================================================
+      const getSelectedNode = () => (state.snapshot && state.selectedNodeId !== null ? state.snapshot.nodeById.get(state.selectedNodeId) || null : null);
+
+      function getActiveConditions() {
+        const node = getSelectedNode();
+        if (!node) return [];
+        const list = [];
+        for (const def of PROP_DEFS) {
+          const cfg = state.propConfig[def.key];
+          if (!cfg || !cfg.checked) continue;
+          const val = node.props[def.key];
+          if (val === undefined || val === null || val === '') continue;
+          list.push({
+            key: def.key,
+            type: def.type,
+            op: cfg.op || '=',
+            value: def.key === 'name' && (cfg.op || '=') === '=' ? (node.props.shortName || val) : val,
+          });
+        }
+        return list;
+      }
+
+      function buildSelectorString(conds = getActiveConditions()) {
+        if (!conds.length) return '';
+        let prefix = '';
+        const parts = [];
+        for (const c of conds) {
+          if (c.key === 'name' && c.op === '=') prefix = String(c.value);
+          else if (c.type === 'string') parts.push(`[${c.key}${c.op}"${escapeSelectorString(c.value)}"]`);
+          else if (c.type === 'bool') parts.push(`[${c.key}${c.op}${c.value ? 'true' : 'false'}]`);
+          else parts.push(`[${c.key}${c.op}${c.value}]`);
+        }
+        return prefix + parts.join('');
+      }
+
+      function matchCondition(node, c) {
+        const v = node.props[c.key];
+        if (v === undefined || v === null) return false;
+        if (c.type === 'string') {
+          const a = c.key === 'name' ? String(c.op === '=' ? (node.props.shortName || v) : v) : String(v);
+          const b = String(c.value);
+          if (c.op === '=') return c.key === 'name' ? (a === b || String(v) === b || node.props.shortName === b) : a === b;
+          if (c.op === '!=') return a !== b;
+          if (c.op === '*=') return a.includes(b);
+          if (c.op === '^=') return a.startsWith(b);
+          if (c.op === '$=') return a.endsWith(b);
+          return a === b;
+        }
+        if (c.type === 'bool') return c.op === '!=' ? Boolean(v) !== Boolean(c.value) : Boolean(v) === Boolean(c.value);
+        const na = Number(v), nb = Number(c.value);
+        if (c.op === '=') return na === nb;
+        if (c.op === '!=') return na !== nb;
+        if (c.op === '>') return na > nb;
+        if (c.op === '<') return na < nb;
+        return na === nb;
+      }
+
+      function findMatchingNodes(conds = getActiveConditions()) {
+        if (!state.snapshot || !conds.length) return [];
+        return state.snapshot.nodes.filter((n) => conds.every((c) => matchCondition(n, c)));
+      }
+
+      function autoRecommendProps(node) {
+        const cfg = {};
+        for (const def of PROP_DEFS) cfg[def.key] = { checked: false, op: '=' };
+        if (!node) return cfg;
+        const hasVid = Boolean(node.props.vid);
+        const hasId = Boolean(node.props.id);
+        const hasText = Boolean(node.props.text);
+        const hasDesc = Boolean(node.props.desc);
+
+        if (hasVid) cfg.vid.checked = true;
+        else if (hasId) cfg.id.checked = true;
+        if (hasText) {
+          cfg.text.checked = true;
+          if (/\d/.test(node.props.text) && node.props.text.length <= 10) cfg.text.op = '*=';
+        }
+        if (hasDesc && !hasText) cfg.desc.checked = true;
+        if (!hasVid && !hasId && !hasText && !hasDesc) {
+          if (node.props.shortName) cfg.name.checked = true;
+          if (typeof node.props.clickable === 'boolean') cfg.clickable.checked = true;
+          if (typeof node.props.depth === 'number') cfg.depth.checked = true;
+        } else if (node.props.shortName) {
+          cfg.name.checked = true;
+        }
+
+        const testCount = (tc) => {
+          const prev = state.propConfig;
+          state.propConfig = tc;
+          const cnt = findMatchingNodes().length;
+          state.propConfig = prev;
+          return cnt;
+        };
+        if (testCount(cfg) > 1) {
+          for (const fk of ['desc', 'clickable', 'depth', 'index', 'childCount']) {
+            const val = node.props[fk];
+            if (val === undefined || val === null || val === '') continue;
+            if (!cfg[fk].checked) {
+              cfg[fk].checked = true;
+              if (testCount(cfg) === 1) break;
+            }
+          }
+        }
+        return cfg;
+      }
+
+      // =========================================================
+      // 规则库 CRUD 与 JSON5 生成
+      // =========================================================
+      function getTotalGroupCount() {
+        return state.apps.reduce((sum, a) => sum + (a.groups ? a.groups.length : 0), 0);
+      }
+
+      function nextGroupKeyForApp(appId) {
+        const app = state.apps.find((a) => a.id === appId);
+        if (!app || !app.groups.length) return 1;
+        return Math.max(...app.groups.map((g) => Number(g.key) || 0)) + 1;
+      }
+
+      function upsertRuleGroup(appendMode = false) {
+        const matches = buildSelectorString();
+        if (!matches) {
+          showToast('请先点选节点并勾选至少一个属性', 'err');
+          return;
+        }
+        const appId = (state.editingGroup.appId || 'com.example.app').trim();
+        const appName = (state.editingGroup.appName || appId).trim();
+        const groupName = (state.editingGroup.groupName || '开屏广告').trim();
+        const key = Math.max(1, Number(state.editingGroup.groupKey) || 1);
+        const action = state.editingGroup.action || 'clickCenter';
+        const activityIds = state.editingGroup.useActivity && state.editingGroup.activityId.trim()
+          ? [state.editingGroup.activityId.trim()]
+          : [];
+        const newRule = action && action !== 'none' ? { matches, action } : { matches };
+
+        let app = state.apps.find((a) => a.id === appId);
+        if (!app) {
+          app = { id: appId, name: appName, groups: [] };
+          state.apps.unshift(app);
+        } else {
+          app.name = appName;
+        }
+
+        const existingGroup = app.groups.find((g) => g.name === groupName || (Number(g.key) === key && !appendMode));
+        if (appendMode && existingGroup) {
+          if (!existingGroup.rules.some((r) => r.matches === matches && r.action === action)) {
+            existingGroup.rules.push(newRule);
+          }
+          existingGroup.fastQuery = state.editingGroup.fastQuery;
+          existingGroup.activityIds = activityIds;
+          existingGroup.enable = state.editingGroup.enable;
+          showToast(`已追加到「${groupName}」（共 ${existingGroup.rules.length} 条）`, 'ok');
+        } else if (existingGroup && existingGroup.name === groupName) {
+          existingGroup.key = key;
+          existingGroup.fastQuery = state.editingGroup.fastQuery;
+          existingGroup.activityIds = activityIds;
+          existingGroup.enable = state.editingGroup.enable;
+          existingGroup.rules = [newRule];
+          showToast(`已更新规则组「${groupName}」`, 'ok');
+        } else {
+          const finalKey = app.groups.some((g) => Number(g.key) === key) ? nextGroupKeyForApp(appId) : key;
+          app.groups.push({
+            key: finalKey,
+            name: groupName,
+            enable: state.editingGroup.enable,
+            fastQuery: state.editingGroup.fastQuery,
+            activityIds,
+            rules: [newRule],
+          });
+          state.editingGroup.groupKey = finalKey + 1;
+          el.inpGroupKey.value = state.editingGroup.groupKey;
+          showToast(`已保存到规则库：${appName} / ${groupName}`, 'ok');
+        }
+
+        persistRules();
+        syncServerPayloadIfRunning();
+        renderCounts();
+        renderRulesView();
+        renderExportView();
+      }
+
+      function formatAppObjectJson5(app, indent = '') {
+        const i1 = indent + '  ';
+        const i2 = indent + '    ';
+        const i3 = indent + '      ';
+        const i4 = indent + '        ';
+        const lines = [];
+        lines.push(`${indent}{`);
+        lines.push(`${i1}id: ${jsSingleQuote(app.id)},`);
+        lines.push(`${i1}name: ${jsSingleQuote(app.name)},`);
+        lines.push(`${i1}groups: [`);
+        for (const g of app.groups) {
+          lines.push(`${i2}{`);
+          lines.push(`${i3}key: ${Number(g.key) || 1},`);
+          lines.push(`${i3}name: ${jsSingleQuote(g.name)},`);
+          if (g.enable === false) lines.push(`${i3}enable: false,`);
+          if (g.fastQuery) lines.push(`${i3}fastQuery: true,`);
+          if (Array.isArray(g.activityIds) && g.activityIds.length) {
+            lines.push(`${i3}activityIds: [${g.activityIds.map(jsSingleQuote).join(', ')}],`);
+          }
+          lines.push(`${i3}rules: [`);
+          for (const r of g.rules) {
+            lines.push(`${i4}{`);
+            lines.push(`${i4}  matches: ${jsSingleQuote(r.matches)},`);
+            if (r.action && r.action !== 'none') lines.push(`${i4}  action: ${jsSingleQuote(r.action)},`);
+            lines.push(`${i4}},`);
+          }
+          lines.push(`${i3}],`);
+          lines.push(`${i2}},`);
+        }
+        lines.push(`${i1}],`);
+        lines.push(`${indent}}`);
+        return lines.join('\n');
+      }
+
+      function buildCurrentDraftApp() {
+        const sel = buildSelectorString();
+        return {
+          id: state.editingGroup.appId || 'com.example.app',
+          name: state.editingGroup.appName || '目标应用',
+          groups: [
+            {
+              key: Number(state.editingGroup.groupKey) || 1,
+              name: state.editingGroup.groupName || '开屏广告',
+              enable: state.editingGroup.enable,
+              fastQuery: state.editingGroup.fastQuery,
+              activityIds: state.editingGroup.useActivity && state.editingGroup.activityId ? [state.editingGroup.activityId] : [],
+              rules: [{ matches: sel || 'TextView[text*="跳过"]', action: state.editingGroup.action }],
+            },
+          ],
+        };
+      }
+
+      function buildExportJson5(mode = state.exportMode) {
+        if (mode === 'single') {
+          const curAppId = state.editingGroup.appId;
+          const savedApp = state.apps.find((a) => a.id === curAppId);
+          return formatAppObjectJson5(savedApp || buildCurrentDraftApp(), '');
+        }
+        const appsToExport = state.apps.length ? state.apps : [buildCurrentDraftApp()];
+        const lines = [];
+        lines.push('{');
+        lines.push(`  id: ${Number(state.subMeta.id) || 20261224},`);
+        lines.push(`  name: ${jsSingleQuote(state.subMeta.name || 'GKD规则工坊·本地订阅')},`);
+        lines.push(`  version: ${Number(state.subMeta.version) || 1},`);
+        if (state.subMeta.author) lines.push(`  author: ${jsSingleQuote(state.subMeta.author)},`);
+        lines.push('  apps: [');
+        for (const app of appsToExport) {
+          lines.push(formatAppObjectJson5(app, '    ') + ',');
+        }
+        lines.push('  ],');
+        lines.push('}');
+        return lines.join('\n');
+      }
+
+      function highlightJson5(code) {
+        return escapeHtml(code).replace(
+          /('(?:\\.|[^'])*')|(\btrue\b|\bfalse\b)|(\b\d+\b)|(\b[a-zA-Z_]\w*)(?=\s*:)/g,
+          (m, str, bool, num, key) => {
+            if (str) return `<span class="tok-str">${str}</span>`;
+            if (bool) return `<span class="tok-bool">${bool}</span>`;
+            if (num) return `<span class="tok-num">${num}</span>`;
+            if (key) return `<span class="tok-key">${key}</span>`;
+            return m;
+          }
+        );
+      }
+
+      // =========================================================
+      // 画布绘制与点击命中
+      // =========================================================
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function selectNode(nodeId, keepOverlap = true) {
+        if (!state.snapshot || !state.snapshot.nodeById.has(nodeId)) return;
+        state.selectedNodeId = nodeId;
+        state.childCycleIdx = 0;
+        if (!keepOverlap) state.overlapIds = [nodeId];
+        state.propConfig = autoRecommendProps(getSelectedNode());
+        renderEditor();
+      }
+
+      function handleCanvasTap(clientX, clientY) {
+        if (!state.snapshot || !state.image) return;
+        const rect = el.snapCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const sx = ((clientX - rect.left) / rect.width) * state.snapshot.width;
+        const sy = ((clientY - rect.top) / rect.height) * state.snapshot.height;
+        state.lastTap = { x: sx, y: sy };
+        const hits = state.snapshot.nodes
+          .filter((n) => n.bounds && n.area > 0 && sx >= n.bounds.left && sx <= n.bounds.right && sy >= n.bounds.top && sy <= n.bounds.bottom)
+          .sort((a, b) => a.area - b.area || (b.props.depth || 0) - (a.props.depth || 0) || b.id - a.id);
+        if (!hits.length) {
+          showToast('此处未检测到节点');
+          return;
+        }
+        state.overlapIds = hits.map((h) => h.id);
+        selectNode(hits[0].id, true);
+      }
+
+      function renderCanvas() {
+        if (!state.snapshot || !state.image) return;
+        const snap = state.snapshot;
+        const canvas = el.snapCanvas;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const displayW = Math.min(el.canvasWrap.clientWidth || 360, 430);
+        const scale = displayW / snap.width;
+        const displayH = Math.round(snap.height * scale);
+
+        canvas.width = Math.round(displayW * dpr);
+        canvas.height = Math.round(displayH * dpr);
+        canvas.style.width = displayW + 'px';
+        canvas.style.height = displayH + 'px';
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.drawImage(state.image, 0, 0, displayW, displayH);
+
+        const toRect = (b) => ({
+          x: b.left * scale,
+          y: b.top * scale,
+          w: Math.max(1, (b.right - b.left) * scale),
+          h: Math.max(1, (b.bottom - b.top) * scale),
+        });
+
+        if (state.showAllBoxes) {
+          ctx.lineWidth = 0.8;
+          ctx.strokeStyle = 'rgba(122, 167, 255, 0.36)';
+          for (const n of snap.nodes) {
+            if (!n.bounds || n.area <= 0) continue;
+            const r = toRect(n.bounds);
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+          }
+        }
+
+        const matched = findMatchingNodes();
+        const sel = getSelectedNode();
+
+        if (state.showMatchBoxes) {
+          for (const n of matched) {
+            if (!n.bounds || (sel && n.id === sel.id)) continue;
+            const r = toRect(n.bounds);
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 184, 92, 0.2)';
+            ctx.strokeStyle = '#ffb85c';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 3]);
+            ctx.fillRect(r.x, r.y, r.w, r.h);
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+            ctx.restore();
+          }
+        }
+
+        if (sel && sel.bounds) {
+          const r = toRect(sel.bounds);
+          const color = matched.length === 0 ? '#ff7c78' : matched.length === 1 ? '#5cd68d' : '#ffb85c';
+          ctx.save();
+          ctx.fillStyle = matched.length === 0 ? 'rgba(255,124,120,0.18)' : matched.length === 1 ? 'rgba(92,214,141,0.18)' : 'rgba(255,184,92,0.18)';
+          ctx.fillRect(r.x, r.y, r.w, r.h);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.6;
+          ctx.strokeRect(r.x, r.y, r.w, r.h);
+          const label = `${sel.props.shortName || 'View'}${matched.length ? ' · ' + matched.length + '个' : ''}`;
+          ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+          const bw = ctx.measureText(label).width + 12;
+          const bh = 20;
+          const bx = Math.min(Math.max(4, r.x), displayW - bw - 4);
+          const by = r.y - bh - 4 >= 4 ? r.y - bh - 4 : Math.min(displayH - bh - 4, r.y + r.h + 4);
+          ctx.fillStyle = color;
+          roundRect(ctx, bx, by, bw, bh, 6);
+          ctx.fill();
+          ctx.fillStyle = '#08101a';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, bx + 6, by + bh / 2 + 0.5);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // =========================================================
+      // 各视图渲染
+      // =========================================================
+      function renderCounts() {
+        el.cntSnapshots.textContent = String(state.snapshots.length);
+        el.cntRules.textContent = String(getTotalGroupCount());
+      }
+
+      function renderSnapshotsView() {
+        if (!state.snapshots.length) {
+          el.snapList.innerHTML = '<div class="empty-mini">还没有保存快照，点击上方导入或加载演示快照</div>';
+          return;
+        }
+        el.snapList.innerHTML = state.snapshots.map((s) => `
+          <div class="snap-item ${s.id === state.activeSnapId ? 'active' : ''}">
+            <img class="snap-thumb" src="${s.thumbDataUrl}" alt="快照缩略图">
+            <div class="snap-item-info">
+              <div class="snap-item-name">${escapeHtml(s.appName || s.appId)}</div>
+              <div class="snap-item-meta">${escapeHtml(s.appId)}</div>
+              <div class="snap-item-meta">${s.nodeCount} 个节点 · ${new Date(s.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
+            </div>
+            <div class="snap-item-actions">
+              <button class="btn sm primary" data-open-snap="${s.id}" type="button">编辑</button>
+              <button class="btn sm danger" data-del-snap="${s.id}" type="button">删除</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderEditor() {
+        const loaded = Boolean(state.snapshot && state.image);
+        el.editorEmpty.classList.toggle('hidden', loaded);
+        el.editorWorkspace.classList.toggle('hidden', !loaded);
+        if (!loaded) return;
+
+        el.snapAppTitle.textContent = state.snapshot.appName;
+        el.snapSubInfo.textContent = `${state.snapshot.appId} · ${state.snapshot.nodes.length} 个节点`;
+        el.btnToggleAllBoxes.classList.toggle('active', state.showAllBoxes);
+        el.btnToggleMatchBoxes.classList.toggle('active', state.showMatchBoxes);
+
+        const matched = findMatchingNodes();
+        const node = getSelectedNode();
+        const updateBadge = (b) => {
+          if (!node) { b.className = 'match-badge idle'; b.textContent = '未选中'; }
+          else if (matched.length === 0) { b.className = 'match-badge err'; b.textContent = '命中 0 个（未匹配）'; }
+          else if (matched.length === 1) { b.className = 'match-badge ok'; b.textContent = '命中 1 个（唯一）'; }
+          else { b.className = 'match-badge warn'; b.textContent = `命中 ${matched.length} 个（可能误点）`; }
+        };
+        updateBadge(el.topMatchBadge);
+        updateBadge(el.panelMatchBadge);
+
+        if (!node) {
+          el.selShortName.textContent = '未选中';
+          el.selPreviewText.textContent = '';
+          el.selNodeMeta.textContent = '#-';
+          el.selBoundsText.textContent = '点击截图上的任意控件即可开始';
+          el.btnParentNode.disabled = true;
+          el.btnChildNode.disabled = true;
+          el.btnNextOverlap.disabled = true;
+          el.overlapStrip.classList.add('hidden');
+          el.selectorPreview.textContent = '请先点击截图上的目标节点';
+          el.propList.innerHTML = '';
+        } else {
+          el.selShortName.textContent = node.props.shortName || 'View';
+          el.selPreviewText.textContent = node.props.text || node.props.desc || node.props.vid || '';
+          el.selNodeMeta.textContent = `#${node.id}`;
+          el.selBoundsText.textContent = node.bounds
+            ? `坐标：[${node.bounds.left},${node.bounds.top}][${node.bounds.right},${node.bounds.bottom}] · 层级：${node.props.depth ?? '-'}`
+            : `层级：${node.props.depth ?? '-'}`;
+          el.btnParentNode.disabled = !(node.pid !== -1 && state.snapshot.nodeById.has(node.pid));
+          const kids = (state.snapshot.childrenById.get(node.id) || []).filter((id) => state.snapshot.nodeById.has(id));
+          el.btnChildNode.disabled = kids.length === 0;
+          el.btnChildNode.textContent = kids.length > 1 ? `↓ 子节点 (${kids.length})` : '↓ 子节点';
+          const oLen = state.overlapIds.length;
+          const oIdx = state.overlapIds.indexOf(node.id);
+          el.btnNextOverlap.disabled = oLen <= 1;
+          el.btnNextOverlap.textContent = oLen > 1 ? `⇄ 重叠 ${oIdx + 1}/${oLen}` : '⇄ 重叠 1/1';
+          if (oLen > 1) {
+            el.overlapStrip.classList.remove('hidden');
+            el.overlapStrip.innerHTML = state.overlapIds.map((oid, i) => {
+              const on = state.snapshot.nodeById.get(oid);
+              const lbl = `${i + 1}.${on.props.shortName || 'View'}${on.props.text ? '·' + on.props.text.slice(0, 4) : ''}`;
+              return `<button class="overlap-pill ${oid === node.id ? 'active' : ''}" data-oid="${oid}" type="button">${escapeHtml(lbl)}</button>`;
+            }).join('');
+          } else {
+            el.overlapStrip.classList.add('hidden');
+          }
+
+          const selStr = buildSelectorString();
+          el.selectorPreview.textContent = selStr || '（未勾选任何属性）';
+          const avail = PROP_DEFS.filter((d) => node.props[d.key] !== undefined && node.props[d.key] !== null && node.props[d.key] !== '');
+          el.propList.innerHTML = avail.map((def) => {
+            const cfg = state.propConfig[def.key] || { checked: false, op: '=' };
+            const val = node.props[def.key];
+            const ops = def.type === 'string' ? STRING_OPS : def.type === 'number' ? NUM_OPS : BASIC_OPS;
+            const disp = def.key === 'name' && cfg.op === '=' ? `${node.props.shortName} (${val})` : String(val);
+            return `
+              <div class="prop-row ${cfg.checked ? 'checked' : ''}">
+                <input class="prop-check" type="checkbox" data-prop-check="${def.key}" ${cfg.checked ? 'checked' : ''}>
+                <div class="prop-main" data-prop-toggle="${def.key}">
+                  <div><span class="prop-name">${def.label}</span>${def.tip ? `<span class="prop-tag ${def.qf ? 'qf' : ''}">${def.tip}</span>` : ''}</div>
+                  <div class="prop-val">${escapeHtml(disp)}</div>
+                </div>
+                <select class="prop-op" data-prop-op="${def.key}">
+                  ${ops.map((o) => `<option value="${o.value}" ${cfg.op === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}
+                </select>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const hasFast = getActiveConditions().some((c) => ['vid', 'id', 'text', 'desc'].includes(c.key) && c.op !== '!=');
+        el.fastQueryHint.textContent = hasFast ? '包含 id/vid/text/desc，可安全开启 fastQuery' : '当前条件缺少 id/vid/text/desc，建议关闭或补选';
+        el.activityInputWrap.classList.toggle('hidden', !state.editingGroup.useActivity);
+        renderCanvas();
+      }
+
+      function renderRulesView() {
+        if (!state.apps.length) {
+          el.rulesContainer.innerHTML = '<div class="empty-mini">还没有保存任何规则组。在「点选编辑」选好节点后点击「保存此规则到本地规则库」。</div>';
+          return;
+        }
+        el.rulesContainer.innerHTML = state.apps.map((app, aIdx) => `
+          <div class="app-group-card">
+            <div class="app-group-head">
+              <div style="min-width:0;">
+                <div style="font-weight:750;font-size:14px;">${escapeHtml(app.name)}</div>
+                <div style="font-size:11.5px;color:var(--text-3);font-family:var(--font-mono);">${escapeHtml(app.id)} · ${app.groups.length} 个规则组</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-shrink:0;">
+                <button class="btn sm" data-copy-app="${aIdx}" type="button">复制</button>
+                <button class="btn sm danger" data-del-app="${aIdx}" type="button">删应用</button>
+              </div>
+            </div>
+            <div class="app-group-body">
+              ${app.groups.map((g, gIdx) => `
+                <div class="rule-group-item">
+                  <div class="rule-group-top">
+                    <div style="min-width:0;">
+                      <div class="rule-group-name">${escapeHtml(g.name)} <span style="color:var(--text-3);font-weight:500;font-size:12px;">(key: ${g.key})</span></div>
+                      <div class="rule-group-meta">${g.fastQuery ? 'fastQuery · ' : ''}${g.rules.length} 条规则${g.activityIds && g.activityIds.length ? ' · ' + escapeHtml(g.activityIds[0]) : ''}</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" data-toggle-group="${aIdx}:${gIdx}" ${g.enable !== false ? 'checked' : ''}><span class="slider"></span></label>
+                  </div>
+                  ${g.rules.map((r) => `<div class="rule-match-line">${escapeHtml(r.matches)}${r.action ? `  // ${r.action}` : ''}</div>`).join('')}
+                  <div style="display:flex;gap:6px;justify-content:flex-end;">
+                    <button class="btn sm" data-edit-group="${aIdx}:${gIdx}" type="button">载入编辑</button>
+                    <button class="btn sm danger" data-del-group="${aIdx}:${gIdx}" type="button">删除</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderExportView() {
+        el.inpSubId.value = state.subMeta.id;
+        el.inpSubVersion.value = state.subMeta.version;
+        el.inpSubName.value = state.subMeta.name;
+        el.inpSubAuthor.value = state.subMeta.author;
+        el.btnModeFullSub.style.background = state.exportMode === 'full' ? 'rgba(122,167,255,0.28)' : 'rgba(255,255,255,0.08)';
+        el.btnModeSingleApp.style.background = state.exportMode === 'single' ? 'rgba(122,167,255,0.28)' : 'rgba(255,255,255,0.08)';
+        el.json5Output.innerHTML = highlightJson5(buildExportJson5());
+      }
+
+      function switchView(v) {
+        state.view = v;
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+        el.viewSnapshots.classList.toggle('hidden', v !== 'snapshots');
+        el.viewEditor.classList.toggle('hidden', v !== 'editor');
+        el.viewRules.classList.toggle('hidden', v !== 'rules');
+        el.viewExport.classList.toggle('hidden', v !== 'export');
+        if (v === 'snapshots') renderSnapshotsView();
+        if (v === 'editor') renderEditor();
+        if (v === 'rules') renderRulesView();
+        if (v === 'export') renderExportView();
+      }
+
+      function switchSubtab(st) {
+        state.subtab = st;
+        document.querySelectorAll('.sub-tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.subtab === st));
+        el.subtabProps.classList.toggle('hidden', st !== 'props');
+        el.subtabGroup.classList.toggle('hidden', st !== 'group');
+      }
+
+      // =========================================================
+      // 快照导入与本地回环订阅服务联动
+      // =========================================================
+      function syncEditorGroupFromSnap(snap) {
+        state.editingGroup.appId = snap.appId;
+        state.editingGroup.appName = snap.appName;
+        state.editingGroup.activityId = snap.activityId;
+        state.editingGroup.useActivity = Boolean(snap.activityId);
+        state.editingGroup.groupKey = nextGroupKeyForApp(snap.appId);
+        el.inpAppId.value = state.editingGroup.appId;
+        el.inpAppName.value = state.editingGroup.appName;
+        el.inpActivityId.value = state.editingGroup.activityId;
+        el.chkUseActivity.checked = state.editingGroup.useActivity;
+        el.inpGroupKey.value = state.editingGroup.groupKey;
+      }
+
+      function activateSnapshotRecord(record, img, autoSelectId = null) {
+        const snap = parseGkdSnapshot(record.rawJson, img.naturalWidth, img.naturalHeight);
+        state.activeSnapId = record.id;
+        state.snapshot = snap;
+        state.image = img;
+        state.lastTap = null;
+        syncEditorGroupFromSnap(snap);
+        if (autoSelectId !== null && snap.nodeById.has(autoSelectId)) {
+          state.overlapIds = [autoSelectId];
+          state.selectedNodeId = autoSelectId;
+          state.propConfig = autoRecommendProps(snap.nodeById.get(autoSelectId));
+          el.tapHint.textContent = '已自动定位「跳过 5s」按钮，也可点选底部 ×';
+        } else {
+          state.overlapIds = [];
+          state.selectedNodeId = null;
+          state.propConfig = {};
+          el.tapHint.textContent = '点击截图上任意按钮或文字开始';
+        }
+        renderCounts();
+        switchSubtab('props');
+        switchView('editor');
+      }
+
+      function saveAndOpenSnapshot(rawJson, img, autoSelectId = null) {
+        const snap = parseGkdSnapshot(rawJson, img.naturalWidth, img.naturalHeight);
+        const thumbDataUrl = makeThumbnailDataUrl(img, 540);
+        const record = {
+          id: 'snap_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          appId: snap.appId,
+          appName: snap.appName,
+          activityId: snap.activityId,
+          width: snap.width,
+          height: snap.height,
+          nodeCount: snap.nodes.length,
+          createdAt: Date.now(),
+          rawJson,
+          thumbDataUrl,
+        };
+        state.snapshots.unshift(record);
+        persistSnapshots();
+        activateSnapshotRecord(record, img, autoSelectId);
+      }
+
+      async function handleZipBuffer(buf, autoToast = true) {
+        const { entries, extract } = await parseZipEntries(buf);
+        const jsonEntry = entries.find((e) => e.name.toLowerCase().endsWith('.json'));
+        const imgEntry = entries.find((e) => /\.(png|jpe?g|webp)$/i.test(e.name));
+        if (!jsonEntry || !imgEntry) throw new Error('ZIP 中未同时找到 .json 与截图图片');
+        const [jsonBytes, imgBytes] = await Promise.all([extract(jsonEntry), extract(imgEntry)]);
+        const rawJson = JSON.parse(new TextDecoder('utf-8').decode(jsonBytes));
+        const mime = /\.jpe?g$/i.test(imgEntry.name) ? 'image/jpeg' : /\.webp$/i.test(imgEntry.name) ? 'image/webp' : 'image/png';
+        const img = await loadImageFromBlob(new Blob([imgBytes], { type: mime }));
+        saveAndOpenSnapshot(rawJson, img);
+        if (autoToast) showToast(`已导入 ${rawJson.appName || rawJson.appId || '快照'}`, 'ok');
+      }
+
+      async function handleZipFile(file) {
+        if (!file) return;
+        try {
+          showToast('正在解析快照 ZIP...');
+          await handleZipBuffer(await file.arrayBuffer());
+        } catch (err) {
+          showToast(err.message || 'ZIP 解析失败，请尝试「截图 + JSON」', 'err');
+        }
+      }
+
+      // 供 Android 原生壳调用：接收 ACTION_SEND 分享的 ZIP（base64）
+      window.onAndroidSharedZipBase64 = async function (b64, fileName) {
+        try {
+          showToast(`收到分享快照：${fileName || 'snapshot.zip'}`);
+          await handleZipBuffer(base64ToArrayBuffer(b64));
+        } catch (err) {
+          showToast(err.message || '解析分享的 ZIP 失败', 'err');
+        }
+      };
+
+      function syncServerPayloadIfRunning() {
+        if (state.serverRunning && hasAndroidBridge() && typeof window.AndroidBridge.updateSubscriptionPayload === 'function') {
+          try { window.AndroidBridge.updateSubscriptionPayload(buildExportJson5('full')); } catch (_) {}
+        }
+      }
+
+      function toggleLocalServer() {
+        if (!hasAndroidBridge() || typeof window.AndroidBridge.startLocalServer !== 'function') {
+          showToast('本地回环服务仅在 Android APK 内可用', 'err');
+          el.serverStatusText.textContent = '当前为网页预览模式；打包为 APK 后将自动启用 127.0.0.1 订阅服务';
+          return;
+        }
+        if (state.serverRunning) {
+          try { window.AndroidBridge.stopLocalServer(); } catch (_) {}
+          state.serverRunning = false;
+          state.serverUrl = '';
+          el.btnToggleServer.textContent = '启动服务';
+          el.serverStatusText.textContent = '已停止本地回环订阅服务';
+          el.serverUrlBox.classList.add('hidden');
+          el.serverActionsRow.classList.add('hidden');
+          showToast('已停止本地订阅服务');
+        } else {
+          try {
+            const url = window.AndroidBridge.startLocalServer(buildExportJson5('full'));
+            if (url) {
+              state.serverRunning = true;
+              state.serverUrl = url;
+              el.btnToggleServer.textContent = '停止服务';
+              el.serverStatusText.textContent = '服务运行中，可直接复制链接添加为 GKD 远程订阅';
+              el.serverUrlBox.textContent = url;
+              el.serverUrlBox.classList.remove('hidden');
+              el.serverActionsRow.classList.remove('hidden');
+              copyText(url, '已启动服务并复制订阅链接！');
+            } else {
+              showToast('启动服务失败', 'err');
+            }
+          } catch (e) {
+            showToast('启动服务异常：' + e.message, 'err');
+          }
+        }
+      }
+
+      function downloadJson5File(filename, content) {
+        if (hasAndroidBridge() && typeof window.AndroidBridge.saveFileToDownloads === 'function') {
+          try {
+            const ok = window.AndroidBridge.saveFileToDownloads(filename, content);
+            showToast(ok ? `已保存到下载目录：${filename}` : '保存失败', ok ? 'ok' : 'err');
+            return;
+          } catch (_) {}
+        }
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已下载 ${filename}`, 'ok');
+      }
+
+      // =========================================================
+      // 内置演示快照
+      // =========================================================
+      async function loadDemoSnapshot() {
+        const W = 1080, H = 2400;
+        const off = document.createElement('canvas');
+        off.width = W; off.height = H;
+        const ctx = off.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, W, H * 0.85);
+        g.addColorStop(0, '#121830'); g.addColorStop(0.5, '#241b4b'); g.addColorStop(1, '#0e3044');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.font = '600 38px sans-serif';
+        ctx.fillText('12:48', 68, 92); ctx.textAlign = 'right'; ctx.fillText('5G  92%', W - 68, 92); ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(0,0,0,0.58)'; roundRect(ctx, 792, 168, 228, 92, 46); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '700 40px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('跳过 5s', 906, 215); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; roundRect(ctx, 110, 520, 860, 860, 64); ctx.fill();
+        ctx.fillStyle = '#6fe3ff'; ctx.font = '700 44px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('限时活动 · 演示广告', W / 2, 740);
+        ctx.fillStyle = '#fff'; ctx.font = '800 94px sans-serif'; ctx.fillText('年度会员 5 折', W / 2, 920);
+        ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.font = '500 42px sans-serif'; ctx.fillText('不想等待？点击右上角可跳过', W / 2, 1050);
+        ctx.fillStyle = '#6d9eff'; roundRect(ctx, 250, 1170, 580, 120, 60); ctx.fill();
+        ctx.fillStyle = '#091224'; ctx.font = '700 46px sans-serif'; ctx.fillText('立即了解详情', W / 2, 1245); ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(22,27,41,0.95)'; roundRect(ctx, 64, 1560, 952, 260, 42); ctx.fill();
+        ctx.fillStyle = '#ffb85c'; roundRect(ctx, 112, 1618, 124, 52, 14); ctx.fill();
+        ctx.fillStyle = '#1b1408'; ctx.font = '700 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('推广', 174, 1655); ctx.textAlign = 'left';
+        ctx.fillStyle = '#fff'; ctx.font = '700 44px sans-serif'; ctx.fillText('精选推荐礼包已到账', 260, 1660);
+        ctx.fillStyle = '#9aa6bf'; ctx.font = '500 36px sans-serif'; ctx.fillText('点击右侧 × 关闭底部推广', 112, 1748);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(926, 1690, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#d7e0f2'; ctx.lineWidth = 6; ctx.beginPath();
+        ctx.moveTo(908, 1672); ctx.lineTo(944, 1708); ctx.moveTo(944, 1672); ctx.lineTo(908, 1708); ctx.stroke();
+        ctx.fillStyle = '#111520'; ctx.fillRect(0, 1980, W, 420);
+        ctx.fillStyle = '#7aa7ff'; roundRect(ctx, 290, 2090, 116, 116, 32); ctx.fill();
+        ctx.fillStyle = '#081120'; ctx.font = '800 58px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('星', 348, 2168); ctx.textAlign = 'left';
+        ctx.fillStyle = '#f2f5fb'; ctx.font = '700 62px sans-serif'; ctx.fillText('星云阅读', 442, 2152);
+        ctx.fillStyle = '#8b97b0'; ctx.font = '500 36px sans-serif'; ctx.fillText('GKD规则工坊 内置演示快照', 442, 2208);
+
+        const img = await loadImageFromDataUrl(off.toDataURL('image/png'));
+        const demoJson = {
+          appId: 'com.nebula.reader',
+          appName: '星云阅读',
+          activityId: 'com.nebula.reader.ui.SplashActivity',
+          screenWidth: W,
+          screenHeight: H,
+          nodes: [
+            { id: 0, pid: -1, index: 0, attr: { name: 'android.widget.FrameLayout', depth: 0, left: 0, top: 0, right: 1080, bottom: 2400, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 1, pid: 0, index: 0, attr: { name: 'android.widget.RelativeLayout', id: 'com.nebula.reader:id/splash_root', vid: 'splash_root', depth: 1, left: 0, top: 0, right: 1080, bottom: 1980, clickable: true, enabled: true, visibleToUser: true } },
+            { id: 2, pid: 1, index: 0, attr: { name: 'android.widget.FrameLayout', id: 'com.nebula.reader:id/skip_container', vid: 'skip_container', depth: 2, left: 772, top: 152, right: 1036, bottom: 276, clickable: true, enabled: true, visibleToUser: true } },
+            { id: 3, pid: 2, index: 0, attr: { name: 'android.widget.TextView', id: 'com.nebula.reader:id/btn_skip', vid: 'btn_skip', text: '跳过 5s', desc: '跳过开屏广告', depth: 3, left: 792, top: 168, right: 1020, bottom: 260, clickable: true, enabled: true, focusable: true, visibleToUser: true } },
+            { id: 4, pid: 1, index: 1, attr: { name: 'android.widget.LinearLayout', id: 'com.nebula.reader:id/ad_poster', vid: 'ad_poster', depth: 2, left: 110, top: 520, right: 970, bottom: 1380, clickable: true, enabled: true, visibleToUser: true } },
+            { id: 5, pid: 4, index: 0, attr: { name: 'android.widget.TextView', text: '限时活动 · 演示广告', depth: 3, left: 260, top: 690, right: 820, bottom: 760, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 6, pid: 4, index: 1, attr: { name: 'android.widget.TextView', text: '年度会员 5 折', depth: 3, left: 180, top: 820, right: 900, bottom: 960, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 7, pid: 4, index: 2, attr: { name: 'android.widget.TextView', text: '不想等待？点击右上角可跳过', depth: 3, left: 200, top: 995, right: 880, bottom: 1075, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 8, pid: 4, index: 3, attr: { name: 'android.widget.Button', id: 'com.nebula.reader:id/btn_detail', vid: 'btn_detail', text: '立即了解详情', depth: 3, left: 250, top: 1170, right: 830, bottom: 1290, clickable: true, enabled: true, visibleToUser: true } },
+            { id: 9, pid: 1, index: 2, attr: { name: 'android.view.ViewGroup', id: 'com.nebula.reader:id/float_banner', vid: 'float_banner', depth: 2, left: 64, top: 1560, right: 1016, bottom: 1820, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 10, pid: 9, index: 0, attr: { name: 'android.widget.TextView', text: '推广', depth: 3, left: 112, top: 1618, right: 236, bottom: 1670, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 11, pid: 9, index: 1, attr: { name: 'android.widget.TextView', text: '精选推荐礼包已到账', depth: 3, left: 260, top: 1614, right: 820, bottom: 1676, clickable: false, enabled: true, visibleToUser: true } },
+            { id: 12, pid: 9, index: 2, attr: { name: 'android.widget.ImageView', id: 'com.nebula.reader:id/iv_close', vid: 'iv_close', desc: '关闭广告', depth: 3, left: 882, top: 1646, right: 970, bottom: 1734, clickable: true, enabled: true, visibleToUser: true } },
+            { id: 13, pid: 0, index: 1, attr: { name: 'android.widget.LinearLayout', id: 'com.nebula.reader:id/brand_bar', vid: 'brand_bar', depth: 1, left: 0, top: 1980, right: 1080, bottom: 2400, clickable: false, enabled: true, visibleToUser: true } },
+          ],
+        };
+        saveAndOpenSnapshot(demoJson, img, 3);
+        showToast('已加载演示快照，点选目标并保存进规则库吧', 'ok');
+      }
+
+      // =========================================================
+      // 事件绑定
+      // =========================================================
+      $('btnTheme').addEventListener('click', () => applyTheme(el.html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+      document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+      document.querySelectorAll('.sub-tab-btn').forEach((b) => b.addEventListener('click', () => switchSubtab(b.dataset.subtab)));
+
+      $('btnTopImport').addEventListener('click', () => el.inputZip.click());
+      $('btnPickZip').addEventListener('click', () => el.inputZip.click());
+      $('btnTopDemo').addEventListener('click', loadDemoSnapshot);
+      $('btnLoadDemo').addEventListener('click', loadDemoSnapshot);
+      $('btnGoLoadDemo').addEventListener('click', loadDemoSnapshot);
+      $('btnGoExport').addEventListener('click', () => switchView('export'));
+      $('btnQuickSaveGroup').addEventListener('click', () => switchSubtab('group'));
+
+      el.inputZip.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (f) handleZipFile(f);
+      });
+
+      ['dragenter', 'dragover'].forEach((ev) => el.dropZone.addEventListener(ev, (e) => { e.preventDefault(); el.dropZone.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach((ev) => el.dropZone.addEventListener(ev, (e) => { e.preventDefault(); el.dropZone.classList.remove('dragover'); }));
+      el.dropZone.addEventListener('drop', (e) => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleZipFile(f);
+      });
+
+      // 双文件弹窗
+      $('btnOpenPairModal').addEventListener('click', () => el.pairModal.classList.remove('hidden'));
+      $('btnClosePairModal').addEventListener('click', () => el.pairModal.classList.add('hidden'));
+      el.pairModal.addEventListener('click', (e) => { if (e.target === el.pairModal) el.pairModal.classList.add('hidden'); });
+      el.slotImage.addEventListener('click', () => el.inputImage.click());
+      el.slotJson.addEventListener('click', () => el.inputJson.click());
+      el.inputImage.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        state.pendingImageFile = f; el.slotImage.classList.add('ready'); el.slotImageName.textContent = f.name;
+        el.btnConfirmPair.disabled = !(state.pendingImageFile && state.pendingJsonFile);
+      });
+      el.inputJson.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        state.pendingJsonFile = f; el.slotJson.classList.add('ready'); el.slotJsonName.textContent = f.name;
+        el.btnConfirmPair.disabled = !(state.pendingImageFile && state.pendingJsonFile);
+      });
+      el.btnConfirmPair.addEventListener('click', async () => {
+        try {
+          const [txt, img] = await Promise.all([state.pendingJsonFile.text(), loadImageFromBlob(state.pendingImageFile)]);
+          el.pairModal.classList.add('hidden');
+          saveAndOpenSnapshot(JSON.parse(txt), img);
+          showToast('快照导入成功', 'ok');
+        } catch (err) {
+          showToast(err.message || '导入失败', 'err');
+        }
+      });
+
+      // 快照库操作
+      $('btnClearSnaps').addEventListener('click', () => {
+        state.snapshots = [];
+        state.activeSnapId = null;
+        persistSnapshots();
+        renderCounts();
+        renderSnapshotsView();
+        showToast('已清空本地快照库');
+      });
+      el.snapList.addEventListener('click', async (e) => {
+        const openBtn = e.target.closest('[data-open-snap]');
+        if (openBtn) {
+          const rec = state.snapshots.find((s) => s.id === openBtn.dataset.openSnap);
+          if (!rec) return;
+          const img = await loadImageFromDataUrl(rec.thumbDataUrl);
+          activateSnapshotRecord(rec, img);
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-snap]');
+        if (delBtn) {
+          state.snapshots = state.snapshots.filter((s) => s.id !== delBtn.dataset.delSnap);
+          if (state.activeSnapId === delBtn.dataset.delSnap) state.activeSnapId = null;
+          persistSnapshots();
+          renderCounts();
+          renderSnapshotsView();
+        }
+      });
+
+      // 画布与节点操作
+      el.snapCanvas.addEventListener('click', (e) => handleCanvasTap(e.clientX, e.clientY));
+      el.btnToggleAllBoxes.addEventListener('click', () => { state.showAllBoxes = !state.showAllBoxes; renderEditor(); });
+      el.btnToggleMatchBoxes.addEventListener('click', () => { state.showMatchBoxes = !state.showMatchBoxes; renderEditor(); });
+      el.btnParentNode.addEventListener('click', () => {
+        const n = getSelectedNode();
+        if (n && n.pid !== -1 && state.snapshot.nodeById.has(n.pid)) selectNode(n.pid, true);
+      });
+      el.btnChildNode.addEventListener('click', () => {
+        const n = getSelectedNode();
+        if (!n) return;
+        const kids = (state.snapshot.childrenById.get(n.id) || []).filter((id) => state.snapshot.nodeById.has(id));
+        if (!kids.length) return;
+        selectNode(kids[state.childCycleIdx++ % kids.length], true);
+      });
+      el.btnNextOverlap.addEventListener('click', () => {
+        if (state.overlapIds.length <= 1) return;
+        selectNode(state.overlapIds[(state.overlapIds.indexOf(state.selectedNodeId) + 1) % state.overlapIds.length], true);
+      });
+      el.overlapStrip.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-oid]');
+        if (b) selectNode(Number(b.dataset.oid), true);
+      });
+
+      el.propList.addEventListener('change', (e) => {
+        const ck = e.target.dataset.propCheck;
+        if (ck) { (state.propConfig[ck] = state.propConfig[ck] || { checked: false, op: '=' }).checked = e.target.checked; renderEditor(); return; }
+        const ok = e.target.dataset.propOp;
+        if (ok) { const c = (state.propConfig[ok] = state.propConfig[ok] || { checked: false, op: '=' }); c.op = e.target.value; c.checked = true; renderEditor(); }
+      });
+      el.propList.addEventListener('click', (e) => {
+        const m = e.target.closest('[data-prop-toggle]');
+        if (!m) return;
+        const k = m.dataset.propToggle;
+        const c = (state.propConfig[k] = state.propConfig[k] || { checked: false, op: '=' });
+        c.checked = !c.checked;
+        renderEditor();
+      });
+
+      $('btnAutoRecommend').addEventListener('click', () => {
+        const n = getSelectedNode();
+        if (!n) return;
+        state.propConfig = autoRecommendProps(n);
+        renderEditor();
+        showToast('已重新推荐稳定属性组合');
+      });
+      $('btnClearProps').addEventListener('click', () => {
+        Object.keys(state.propConfig).forEach((k) => { state.propConfig[k].checked = false; });
+        renderEditor();
+      });
+      $('btnCopySelector').addEventListener('click', () => {
+        const s = buildSelectorString();
+        if (s) copyText(s, '已复制选择器'); else showToast('请先勾选属性', 'err');
+      });
+
+      // 规则组表单
+      el.inpAppId.addEventListener('input', (e) => { state.editingGroup.appId = e.target.value; });
+      el.inpAppName.addEventListener('input', (e) => { state.editingGroup.appName = e.target.value; });
+      el.inpGroupName.addEventListener('input', (e) => {
+        state.editingGroup.groupName = e.target.value;
+        document.querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c.dataset.group === e.target.value));
+      });
+      $('presetGroupChips').addEventListener('click', (e) => {
+        const chip = e.target.closest('.preset-chip');
+        if (!chip) return;
+        state.editingGroup.groupName = chip.dataset.group;
+        el.inpGroupName.value = chip.dataset.group;
+        document.querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      });
+      el.inpGroupKey.addEventListener('input', (e) => { state.editingGroup.groupKey = e.target.value; });
+      el.inpAction.addEventListener('change', (e) => { state.editingGroup.action = e.target.value; });
+      el.chkFastQuery.addEventListener('change', (e) => { state.editingGroup.fastQuery = e.target.checked; });
+      el.chkUseActivity.addEventListener('change', (e) => {
+        state.editingGroup.useActivity = e.target.checked;
+        el.activityInputWrap.classList.toggle('hidden', !e.target.checked);
+      });
+      el.inpActivityId.addEventListener('input', (e) => { state.editingGroup.activityId = e.target.value; });
+      el.chkGroupEnable.addEventListener('change', (e) => { state.editingGroup.enable = e.target.checked; });
+      $('btnSaveRuleGroup').addEventListener('click', () => upsertRuleGroup(false));
+      $('btnSaveAndAppend').addEventListener('click', () => upsertRuleGroup(true));
+
+      // 规则库交互
+      el.rulesContainer.addEventListener('change', (e) => {
+        const tg = e.target.dataset.toggleGroup;
+        if (!tg) return;
+        const [ai, gi] = tg.split(':').map(Number);
+        if (state.apps[ai] && state.apps[ai].groups[gi]) {
+          state.apps[ai].groups[gi].enable = e.target.checked;
+          persistRules();
+          syncServerPayloadIfRunning();
+          renderExportView();
+        }
+      });
+      el.rulesContainer.addEventListener('click', (e) => {
+        const cp = e.target.closest('[data-copy-app]');
+        if (cp) { copyText(formatAppObjectJson5(state.apps[Number(cp.dataset.copyApp)]), '已复制该应用规则'); return; }
+        const da = e.target.closest('[data-del-app]');
+        if (da) {
+          state.apps.splice(Number(da.dataset.delApp), 1);
+          persistRules(); syncServerPayloadIfRunning(); renderCounts(); renderRulesView(); renderExportView();
+          return;
+        }
+        const dg = e.target.closest('[data-del-group]');
+        if (dg) {
+          const [ai, gi] = dg.dataset.delGroup.split(':').map(Number);
+          state.apps[ai].groups.splice(gi, 1);
+          if (!state.apps[ai].groups.length) state.apps.splice(ai, 1);
+          persistRules(); syncServerPayloadIfRunning(); renderCounts(); renderRulesView(); renderExportView();
+          return;
+        }
+        const eg = e.target.closest('[data-edit-group]');
+        if (eg) {
+          const [ai, gi] = eg.dataset.editGroup.split(':').map(Number);
+          const app = state.apps[ai], g = app.groups[gi];
+          state.editingGroup = {
+            appId: app.id,
+            appName: app.name,
+            groupName: g.name,
+            groupKey: g.key,
+            action: (g.rules[0] && g.rules[0].action) || 'clickCenter',
+            fastQuery: Boolean(g.fastQuery),
+            useActivity: Boolean(g.activityIds && g.activityIds.length),
+            activityId: (g.activityIds && g.activityIds[0]) || '',
+            enable: g.enable !== false,
+          };
+          el.inpAppId.value = state.editingGroup.appId;
+          el.inpAppName.value = state.editingGroup.appName;
+          el.inpGroupName.value = state.editingGroup.groupName;
+          el.inpGroupKey.value = state.editingGroup.groupKey;
+          el.inpAction.value = state.editingGroup.action;
+          el.chkFastQuery.checked = state.editingGroup.fastQuery;
+          el.chkUseActivity.checked = state.editingGroup.useActivity;
+          el.inpActivityId.value = state.editingGroup.activityId;
+          el.chkGroupEnable.checked = state.editingGroup.enable;
+          switchSubtab('group');
+          switchView('editor');
+          showToast(`已载入规则组「${g.name}」`);
+        }
+      });
+
+      // 导出与导入 GKD
+      el.inpSubId.addEventListener('input', (e) => { state.subMeta.id = Number(e.target.value) || 20261224; persistRules(); renderExportView(); });
+      el.inpSubVersion.addEventListener('input', (e) => { state.subMeta.version = Number(e.target.value) || 1; persistRules(); renderExportView(); });
+      el.inpSubName.addEventListener('input', (e) => { state.subMeta.name = e.target.value; persistRules(); renderExportView(); });
+      el.inpSubAuthor.addEventListener('input', (e) => { state.subMeta.author = e.target.value; persistRules(); renderExportView(); });
+      el.btnModeFullSub.addEventListener('click', () => { state.exportMode = 'full'; renderExportView(); });
+      el.btnModeSingleApp.addEventListener('click', () => { state.exportMode = 'single'; renderExportView(); });
+      $('btnBumpVersion').addEventListener('click', () => {
+        state.subMeta.version = (Number(state.subMeta.version) || 1) + 1;
+        persistRules(); syncServerPayloadIfRunning(); renderExportView();
+        showToast(`版本号已更新为 v${state.subMeta.version}`, 'ok');
+      });
+      $('btnCopyExportJson5').addEventListener('click', () => {
+        copyText(buildExportJson5(), state.exportMode === 'full' ? '已复制完整 gkd.json5 订阅！' : '已复制单应用规则！');
+      });
+      $('btnShareGkdFile').addEventListener('click', () => {
+        const content = buildExportJson5('full');
+        if (hasAndroidBridge() && typeof window.AndroidBridge.shareSubscription === 'function') {
+          try { window.AndroidBridge.shareSubscription('gkd.json5', content); return; } catch (_) {}
+        }
+        downloadJson5File('gkd.json5', content);
+        showToast('已导出 gkd.json5，可用 GKD 打开或分享导入', 'ok');
+      });
+      $('btnDownloadGkdFile').addEventListener('click', () => downloadJson5File('gkd.json5', buildExportJson5('full')));
+      $('btnToggleServer').addEventListener('click', toggleLocalServer);
+      $('btnCopyServerUrl').addEventListener('click', () => copyText(state.serverUrl, '已复制订阅链接'));
+      $('btnOpenGkdApp').addEventListener('click', () => {
+        if (hasAndroidBridge() && typeof window.AndroidBridge.openGkdApp === 'function') {
+          const ok = window.AndroidBridge.openGkdApp();
+          if (!ok) showToast('未检测到已安装的 GKD 应用', 'err');
+        } else {
+          showToast('请在 Android APK 内使用直接唤起 GKD', 'err');
+        }
+      });
+
+      let resizeTimer = null;
+      window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderCanvas(), 80); });
+
+      // 初始化
+      if (hasAndroidBridge()) el.apkBadge.classList.remove('hidden');
+      try {
+        const t = localStorage.getItem('gkd_builder_theme');
+        if (t === 'light' || t === 'dark') applyTheme(t);
+        else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) applyTheme('light');
+        else applyTheme('dark');
+      } catch (_) { applyTheme('dark'); }
+
+      const savedApps = storageGet(STORAGE_KEY_RULES, null);
+      if (Array.isArray(savedApps)) state.apps = savedApps;
+      const savedSub = storageGet(STORAGE_KEY_SUB, null);
+      if (savedSub && typeof savedSub === 'object') state.subMeta = Object.assign(state.subMeta, savedSub);
+      const savedSnaps = storageGet(STORAGE_KEY_SNAPS, null);
+      if (Array.isArray(savedSnaps)) state.snapshots = savedSnaps;
+
+      renderCounts();
+      renderSnapshotsView();
+      renderRulesView();
+      renderExportView();
+    })();
+  </script>
+</body>
+</html>
